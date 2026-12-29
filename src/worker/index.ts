@@ -5,8 +5,9 @@
 //   GET  /api/pokoj/KOD/ws?rola=tv&klucz=…  -> gniazdo telewizora
 //   GET  /api/pokoj/KOD/ws?rola=pad&pid=…   -> gniazdo telefonu
 import { DurableObject } from "cloudflare:workers";
+import { kluczLimitu } from "./limit.ts";
 
-interface Env { POKOJ: DurableObjectNamespace<Pokoj> }
+interface Env { POKOJ: DurableObjectNamespace<Pokoj>; LIMIT_POKOI: RateLimit }
 
 const LITERY = "BCDFGHJKLMNPRSTWXZ"; // bez samogłosek, żeby nie wychodziły słowa
 const PID = /^[a-z0-9]{6,24}$/;
@@ -20,6 +21,8 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/api/nowy" && req.method === "POST") {
+      const { success } = await env.LIMIT_POKOI.limit({ key: kluczLimitu(req.headers.get("cf-connecting-ip")) });
+      if (!success) return Response.json({ blad: "Za dużo nowych pokoi naraz. Odczekaj minutę." }, { status: 429, headers: { "retry-after": "60" } });
       for (let i = 0; i < 10; i++) {
         const kod = Array.from(losowe(4), (x) => LITERY[x % LITERY.length]).join("");
         const klucz = Array.from(losowe(16), (x) => x.toString(16).padStart(2, "0")).join("");
