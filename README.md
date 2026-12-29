@@ -4,7 +4,7 @@ Cztery gry na sylwestra. Obraz leci na telewizorze, każdy steruje swoim telefon
 
 | Gra | O co chodzi |
 |---|---|
-| 🍄 Sylwester Bros | Platformówka na wspólnym ekranie: 3 poziomy, monety, wrogowie, meta |
+| 🍄 Sylwester Bros | Platformówka na wspólnym ekranie: 5 poziomów, monety, szampan, wrogowie, meta |
 | 🍻 Prawda albo flaszka | Ostre pytania, głosowanie „kto z was”, zagadki na refleks i cytaty. Pas = pijesz |
 | 🏁 Rajd Osiedlowy | Retro wyścigi, ekran podzielony na 4, trzy okrążenia |
 | 🎨 Głuchy telefon | Hasło → rysunek → zgadywanie → rysunek, na końcu album ze wszystkim |
