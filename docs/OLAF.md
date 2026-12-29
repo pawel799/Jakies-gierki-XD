@@ -45,9 +45,9 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 4. Rajd
 
-- [ ] Dostrój prędkość, zakręty i pobocze w `src/gry/rajd/sim.ts`, żeby dało się jechać po kilku piwach
-- [ ] Druga trasa (tablica `PLAN`) i wybór przed startem
-- [ ] Dźwięk silnika i stłuczki
+- [x] Dostrój prędkość, zakręty i pobocze w `src/gry/rajd/sim.ts`, żeby dało się jechać po kilku piwach
+- [x] Druga trasa (tablica `TRASY`) i wybór przed startem
+- [x] Dźwięk silnika i stłuczki
 
 **Skille:** `tdd`, `visual-lab`, `frame-review`. **Technologie:** Canvas 2D, Web Audio.
 
