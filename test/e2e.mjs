@@ -3,6 +3,7 @@
 // Każda gra ma własny pokój, wszystkie lecą równolegle. Zrzuty lądują w test/zrzuty/.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { connect } from "node:net";
 import { chromium } from "playwright-core";
 
 const URL_ = process.env.URL_GRY ?? "http://127.0.0.1:8787";
@@ -55,17 +56,17 @@ const TESTY = {
     const kod = await tv.locator(".kod").textContent();
     const tel = await (await chrome.newContext({ viewport: { width: 390, height: 780 } })).newPage();
     tel.on("pageerror", (e) => bledy.push(`powrot: ${e}`));
-    let martwe = false, polaczen = 0;
+    let martwe = 0, polaczen = 0;
     await tel.routeWebSocket(/\/api\/pokoj\//, (ws) => {
       const nr = ++polaczen, serwer = ws.connectToServer();
-      ws.onMessage((m) => { if (!(martwe && nr === 1)) serwer.send(m); });
-      serwer.onMessage((m) => { if (!(martwe && nr === 1)) ws.send(m); });
+      ws.onMessage((m) => { if (nr > martwe) serwer.send(m); });
+      serwer.onMessage((m) => { if (nr > martwe) ws.send(m); });
     });
     await tel.goto(`${URL_}/pad?k=${kod}`);
     await tel.getByLabel("Imię").fill("Olaf");
     await tel.getByRole("button", { name: "Wchodzę" }).click();
     await tel.getByRole("button", { name: "Głuchy telefon" }).waitFor();
-    martwe = true;
+    martwe = 1;
     await tel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     for (let i = 0; i < 80 && polaczen < 2; i++) await spij(100);
     assert.equal(polaczen, 2, "telefon nie połączył się ponownie");
@@ -73,6 +74,66 @@ const TESTY = {
     await tel.getByRole("button", { name: "Głuchy telefon" }).click();
     await tel.locator("textarea").waitFor({ timeout: 5000 });
     assert.equal(await tv.locator(".odpowiedzi span").count(), 1); // ten sam gracz, a nie drugi
+    // Odpowiedź wysłana w martwe gniazdo nie może przepaść.
+    martwe = 2;
+    await tel.locator("textarea").fill("Haslo z windy");
+    await tel.getByRole("button", { name: "Gotowe" }).click();
+    await tel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await tel.locator(".widok.rysuj h1", { hasText: "Haslo z windy" }).waitFor({ timeout: 10000 });
+  },
+
+  // Sieć mrugnęła, a palec dalej trzyma gaz: telewizor po powrocie puszcza guziki, więc telefon musi je zgłosić jeszcze raz.
+  async gaz() {
+    const tv = await (await chrome.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    await tv.goto(URL_);
+    const kod = await tv.locator(".kod").textContent();
+    const tel = await (await chrome.newContext({ viewport: { width: 780, height: 390 } })).newPage();
+    tel.on("pageerror", (e) => bledy.push(`gaz: ${e}`));
+    let polaczen = 0;
+    const drugie = [];
+    await tel.routeWebSocket(/\/api\/pokoj\//, (ws) => {
+      const nr = ++polaczen, serwer = ws.connectToServer();
+      ws.onMessage((m) => { if (nr === 2) drugie.push(m); serwer.send(m); });
+      serwer.onMessage((m) => { if (nr === 1 && m === "pong") return; ws.send(m); });
+    });
+    await tel.goto(`${URL_}/pad?k=${kod}`);
+    await tel.getByLabel("Imię").fill("Olaf");
+    await tel.getByRole("button", { name: "Wchodzę" }).click();
+    await tel.getByRole("button", { name: "Rajd Osiedlowy" }).click();
+    await tel.getByRole("button", { name: "Zakopianka" }).click();
+    await tel.locator(".guzik.a").hover();
+    await tel.mouse.down();
+    await tel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    for (let i = 0; i < 80 && drugie.length < 2; i++) await spij(100);
+    assert.deepEqual(drugie.slice(0, 2).map((m) => JSON.parse(m)).map((m) => [m.t, m.b, m.wcisniety]), [["wchodze", undefined, undefined], ["btn", "a", true]]);
+  },
+
+  // Telefony i telewizor, które znikają bez pożegnania: surowe TCP, nikt nie odpowiada na zamknięcie gniazda.
+  async zerwane() {
+    const { hostname, port } = new URL(URL_);
+    if (!URL_.startsWith("http://")) return; // tylko lokalnie
+    const martwy = (sciezka) => new Promise((ok, zle) => {
+      const s = connect(Number(port) || 80, hostname, () => s.write(`GET ${sciezka} HTTP/1.1\r\nHost: ${hostname}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: MDEyMzQ1Njc4OWFiY2RlZg==\r\nSec-WebSocket-Version: 13\r\n\r\n`));
+      s.once("data", ok).on("error", zle);
+    });
+    const zywy = (sciezka) => new Promise((ok, zle) => {
+      const w = new WebSocket(URL_.replace("http", "ws") + sciezka), odebrane = [];
+      w.onmessage = (e) => odebrane.push(e.data);
+      w.onclose = (e) => zle(new Error(`odmowa: ${e.reason}`));
+      w.onopen = () => ok({ w, odebrane });
+    });
+    const { kod, klucz } = await (await fetch(`${URL_}/api/nowy`, { method: "POST" })).json();
+    const b = `/api/pokoj/${kod}/ws?`;
+    await martwy(`${b}rola=tv&klucz=${klucz}`);
+    const tv = await zywy(`${b}rola=tv&klucz=${klucz}`);
+    for (let i = 0; i < 9; i++) await martwy(`${b}rola=pad&pid=telefon1`); // więcej niż miejsc w pokoju
+    const tel = await zywy(`${b}rola=pad&pid=telefon1`);
+    await spij(300);
+    tel.w.send(JSON.stringify({ t: "menu" }));
+    tv.w.send(JSON.stringify({ do: "telefon1", m: { t: "pelno" } }));
+    await spij(700);
+    assert.ok(tv.odebrane.some((m) => m.includes('"menu"')), "telewizor po powrocie nie słyszy telefonu");
+    assert.ok(tel.odebrane.some((m) => m.includes("pelno")), "telefon po powrocie nie słyszy telewizora");
   },
 
   async platformowka() {

@@ -14,13 +14,13 @@ export interface Wyscig { trasa: Odcinek[]; auta: Auto[]; czas: number; odMety: 
 /** [ile odcinków, zakręt, wzniesienie na końcu]. Dodatni zakręt idzie w prawo. Ostatnia wysokość musi wrócić do 0. */
 type Plan = [number, number, number][];
 const OSIEDLE: Plan = [
-  [60, 0, 0], [70, 2.5, 600], [40, 0, 600], [60, -4, 0], [50, 0, 900], [45, 4.5, 900], [45, -4.5, 300],
+  [60, 0, 0], [70, 3.5, 600], [40, 0, 600], [60, -4, 0], [50, 0, 900], [45, 4.5, 900], [45, -4.5, 300],
   [60, 0, 300], [80, 2, 1200], [50, -5, 600], [40, 0, 0], [70, -2.5, 500], [50, 3.5, 0], [50, 0, 0],
 ];
 // Szybsza i bardziej pagórkowata: długie łuki, jedna szykana i zjazd do mety.
 const ZAKOPIANKA: Plan = [
-  [70, 0, 0], [90, 1.5, 1400], [60, -2, 900], [50, 0, 2000], [80, -3, 1100], [35, 4, 1100], [35, -4, 1300],
-  [70, 0, 2300], [100, 2.5, 1200], [60, 0, 1700], [90, -2, 500], [60, 3, 0], [50, 0, 0],
+  [70, 0, 0], [90, 3, 1400], [60, -2.5, 900], [50, 0, 2000], [90, -4.5, 1100], [35, 4, 1100], [35, -4, 1300],
+  [70, 0, 2300], [110, 4, 1200], [60, 0, 1700], [90, -3.5, 500], [60, 3, 0], [50, 0, 0],
 ];
 
 export interface Trasa { nazwa: string; plan: Plan; niebo: [string, string]; gory: string; trawa: [string, string]; drzewo: string }

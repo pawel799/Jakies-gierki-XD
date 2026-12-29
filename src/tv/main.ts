@@ -1,8 +1,9 @@
 // Telewizor: pokój, menu, start gier i wyniki.
+import "../stare.ts";
 import QRCode from "qrcode";
 import type { DoPada, DoTv, Gracz, Widok } from "../protokol.ts";
 import { KOLORY, sprawdz } from "../protokol.ts";
-import { h, polacz } from "../wspolne.ts";
+import { h, nieGasnij, polacz } from "../wspolne.ts";
 import { odblokujDzwiek } from "../dzwiek.ts";
 import type { Gra } from "../gry/gra.ts";
 import { GRY } from "../gry/lista.ts";
@@ -123,7 +124,7 @@ function odebrano(m: DoTv) {
     }
     if (!gra) return menu();
     puscPrzyciski(m.pid);
-    if (!widoki.has(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
+    if (!gra.sklad.includes(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
     for (const x of gracze) poslij(x.pid);
     return;
   }
@@ -138,8 +139,8 @@ let poprzednio = performance.now();
 function petla(t: number) {
   const dt = Math.min(0.1, (t - poprzednio) / 1000);
   poprzednio = t;
+  requestAnimationFrame(petla); // najpierw, żeby błąd w jednej klatce nie zatrzymał gry na dobre
   gra?.g.klatka?.(dt);
-  requestAnimationFrame(petla);
 }
 
 function blad(tekst: string) {
@@ -150,7 +151,7 @@ function blad(tekst: string) {
 
 async function wejdz() {
   let p = JSON.parse(sessionStorage.getItem("pokoj") ?? "null") as { kod: string; klucz: string } | null;
-  if (p && !(await fetch(`/api/pokoj/${p.kod}`).then((r) => r.json()))?.otwarty) p = null;
+  if (p && (await fetch(`/api/pokoj/${p.kod}`).then((r) => r.json()))?.otwarty === false) p = null;
   if (p) gracze.push(...(JSON.parse(sessionStorage.getItem("gracze") ?? "[]") as Gracz[]).map((g) => ({ ...g, online: false })));
   else {
     const r = await fetch("/api/nowy", { method: "POST" });
@@ -166,6 +167,7 @@ async function wejdz() {
     stan: (ok) => { document.body.classList.toggle("zerwane", !ok); if (ok) for (const g of gracze) poslij(g.pid); },
     koniec: blad,
   });
+  nieGasnij();
   odblokujDzwiek((ok) => document.body.classList.toggle("cicho", !ok));
   menu();
   requestAnimationFrame(petla);

@@ -15,6 +15,7 @@ export function przycisk(tekst: string, klasa: string, klik: () => void): HTMLBu
 }
 
 const NA_ODPOWIEDZ_MS = 4000;
+const NA_POLACZENIE_MS = 10_000; // bez tego próba zaczęta w martwej sieci potrafi wisieć minutami
 
 /**
  * Websocket, który sam wraca po zerwaniu. Kody 4000 i 4001 to odmowa serwera: wtedy nie próbuje dalej.
@@ -30,7 +31,9 @@ export function polacz(sciezka: string, na: { wiadomosc: (m: any) => void; stan:
     clearTimeout(ponow);
     ponow = undefined;
     ws = new WebSocket(location.origin.replace(/^http/, "ws") + sciezka);
-    ws.onopen = () => { proby = 0; na.stan(true); };
+    zyje();
+    czekaNaOdpowiedz = setTimeout(odNowa, NA_POLACZENIE_MS);
+    ws.onopen = () => { zyje(); proby = 0; na.stan(true); };
     ws.onmessage = (e) => { zyje(); if (e.data !== "pong") na.wiadomosc(JSON.parse(e.data)); };
     ws.onclose = (e) => {
       zyje();
@@ -44,14 +47,14 @@ export function polacz(sciezka: string, na: { wiadomosc: (m: any) => void; stan:
     if (ponow) return otworz(); // i tak czekaliśmy na kolejną próbę, więc od razu
     if (ws.readyState !== WebSocket.OPEN || czekaNaOdpowiedz) return;
     ws.send("ping");
-    czekaNaOdpowiedz = setTimeout(() => {
-      czekaNaOdpowiedz = undefined;
-      // Martwe gniazdo zamyka się długo, a serwer pożegna je kodem 4001. Nie słuchamy go już, tylko łączymy się od nowa.
-      ws.onopen = ws.onmessage = ws.onclose = null;
-      ws.close();
-      na.stan(false);
-      otworz();
-    }, NA_ODPOWIEDZ_MS);
+    czekaNaOdpowiedz = setTimeout(odNowa, NA_ODPOWIEDZ_MS);
+  };
+  // Martwe gniazdo zamyka się długo, a serwer pożegna je kodem 4001. Nie słuchamy go już, tylko łączymy się od nowa.
+  const odNowa = () => {
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    ws.close();
+    na.stan(false);
+    otworz();
   };
   const poPowrocie = () => { if (!document.hidden) sprawdzPolaczenie(); };
   const co25s = setInterval(() => { if (!ponow) sprawdzPolaczenie(); }, 25_000);
@@ -61,6 +64,14 @@ export function polacz(sciezka: string, na: { wiadomosc: (m: any) => void; stan:
 
   otworz();
   return (m: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
+}
+
+/** Ekran nie gaśnie w trakcie gry (tam, gdzie przeglądarka to umie i strona idzie po https). */
+export function nieGasnij() {
+  const popros = () => { if (!document.hidden) navigator.wakeLock?.request("screen").catch(() => {}); };
+  document.addEventListener("visibilitychange", popros);
+  document.addEventListener("pointerdown", popros, { once: true });
+  popros();
 }
 
 export function namaluj(g: CanvasRenderingContext2D, bok: number, r: Rysunek) {

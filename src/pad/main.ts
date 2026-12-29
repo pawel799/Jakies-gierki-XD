@@ -1,7 +1,8 @@
 // Telefon: wejście do pokoju i ekrany, o które prosi telewizor.
+import "../stare.ts";
 import type { DoPada, OdPada, Przycisk, Rysunek, Widok } from "../protokol.ts";
 import { AWATARY, TUSZE } from "../protokol.ts";
-import { h, namaluj, polacz, przycisk } from "../wspolne.ts";
+import { h, namaluj, nieGasnij, polacz, przycisk } from "../wspolne.ts";
 
 const pad = document.getElementById("pad")!;
 const q = new URLSearchParams(location.search);
@@ -13,6 +14,11 @@ const ja = zapis ?? { pid: Array.from(crypto.getRandomValues(new Uint8Array(12))
 let wyslij: (m: OdPada) => void = () => {};
 let sprzataj: () => void = () => {};
 let pokazane = "";
+const trzymane = new Set<Przycisk>(); // guziki pada pod palcem
+let odpowiedz: Extract<OdPada, { id: string }> | null = null; // ostatnia odpowiedź na to, co jest teraz na ekranie
+
+/** Odpowiedź wysłana w martwe gniazdo przepada, więc pamiętamy ją do następnego widoku. */
+function odpowiedzNa(m: Extract<OdPada, { id: string }>) { odpowiedz = m; wyslij(m); }
 
 function pokaz(...e: HTMLElement[]) {
   sprzataj();
@@ -51,7 +57,10 @@ function formularz(info = "") {
 
 function dolacz(kod: string) {
   pokaz(h("div", "czekaj", h("h1", "", "Łączę…")));
-  const wejdz = () => wyslij({ t: "wchodze", imie: ja.imie, awatar: ja.awatar });
+  const wejdz = () => {
+    wyslij({ t: "wchodze", imie: ja.imie, awatar: ja.awatar });
+    for (const b of trzymane) wyslij({ t: "btn", b, wcisniety: true }); // telewizor po powrocie puszcza wszystko, a palec dalej trzyma gaz
+  };
   wyslij = polacz(`/api/pokoj/${kod}/ws?rola=pad&pid=${ja.pid}`, {
     stan: (ok) => document.body.classList.toggle("zerwane", !ok),
     koniec: (powod) => formularz(powod),
@@ -67,11 +76,14 @@ function widok({ widok: w, kolor, szef, wGrze }: Extract<DoPada, { t: "widok" }>
   document.body.style.setProperty("--k", kolor);
   // Ten sam widok drugi raz (np. po zerwaniu sieci) nie może skasować rysunku ani tekstu w trakcie.
   const odcisk = JSON.stringify({ ...w, sekundy: 0, szef, wGrze });
-  if (odcisk === pokazane) return;
+  // Telewizor pokazuje to samo drugi raz, czyli mógł nie dostać odpowiedzi. Powtórki sam ignoruje. Menu nie: wybór uruchomiłby grę ponownie.
+  const ponow = () => { if (odpowiedz && odpowiedz.id !== "menu") wyslij(odpowiedz); };
+  if (odcisk === pokazane) return ponow();
   const { szef: _, ...stare } = pokazane ? JSON.parse(pokazane) : { szef: false };
   const { szef: __, ...nowe } = JSON.parse(odcisk);
-  if (pokazane && (w.w === "rysuj" || w.w === "tekst" || w.w === "zgadnij") && JSON.stringify(stare) === JSON.stringify(nowe)) return;
+  if (pokazane && (w.w === "rysuj" || w.w === "tekst" || w.w === "zgadnij") && JSON.stringify(stare) === JSON.stringify(nowe)) return ponow();
   pokazane = odcisk;
+  odpowiedz = null;
   const wyjscie = szef && wGrze ? domenu() : null;
   pokaz(h("div", `widok ${w.w}`, h("div", "pasek", h("span", "", `${ja.awatar} ${ja.imie}`), wyjscie)));
   RYSUJ[w.w](w as never, pad.firstElementChild as HTMLElement);
@@ -111,17 +123,20 @@ const RYSUJ: { [K in Widok["w"]]: (w: Extract<Widok, { w: K }>, e: HTMLElement) 
   wybor(w, e) {
     e.append(h("h1", "", w.tytul));
     if (w.sekundy) e.append(licznik(w.sekundy, () => {}));
-    e.append(h("div", "opcje", ...w.opcje.map((o) => przycisk(o.tekst, "opcja", () => { wyslij({ t: "wybor", id: w.id, opcja: o.id }); if (w.id !== "menu") wyslane(e); }))));
+    e.append(h("div", "opcje", ...w.opcje.map((o) => przycisk(o.tekst, "opcja", () => { odpowiedzNa({ t: "wybor", id: w.id, opcja: o.id }); if (w.id !== "menu") wyslane(e); }))));
   },
 
   pad(w, e) {
     const guzik = (b: Przycisk, tekst: string) => {
       const x = h("button", `guzik ${b}`, tekst);
       let on = false;
-      const ustaw = (d: boolean) => { if (d === on) return; on = d; x.classList.toggle("on", d); wyslij({ t: "btn", b, wcisniety: d }); if (d) navigator.vibrate?.(12); };
+      const ustaw = (d: boolean) => { if (d === on) return; on = d; if (d) trzymane.add(b); else trzymane.delete(b); x.classList.toggle("on", d); wyslij({ t: "btn", b, wcisniety: d }); if (d) navigator.vibrate?.(12); };
       x.onpointerdown = (ev) => { x.setPointerCapture(ev.pointerId); ustaw(true); };
       x.onpointerup = x.onpointercancel = x.onlostpointercapture = () => ustaw(false);
       x.oncontextmenu = (ev) => ev.preventDefault();
+      // Pad znika spod palca (np. zmiana szefa), a usunięty guzik nie zgłosi puszczenia.
+      const poprzednie = sprzataj;
+      sprzataj = () => { ustaw(false); poprzednie(); };
       return x;
     };
     e.append(h("div", "stery", h("div", "strona", guzik("lewo", "◀"), guzik("prawo", "▶")), h("div", "strona", ...(w.b ? [guzik("b", w.b)] : []), guzik("a", w.a))));
@@ -131,7 +146,7 @@ const RYSUJ: { [K in Widok["w"]]: (w: Extract<Widok, { w: K }>, e: HTMLElement) 
     const pole = h("textarea") as HTMLTextAreaElement;
     pole.maxLength = 120;
     pole.setAttribute("aria-label", w.tytul);
-    const poslij = () => { wyslij({ t: "tekst", id: w.id, tekst: pole.value }); wyslane(e); };
+    const poslij = () => { odpowiedzNa({ t: "tekst", id: w.id, tekst: pole.value }); wyslane(e); };
     e.append(h("h1", "", w.tytul), licznik(w.sekundy, poslij), pole, przycisk("Gotowe", "duzy", () => { if (pole.value.trim()) poslij(); else pole.focus(); }));
   },
 
@@ -165,17 +180,14 @@ const RYSUJ: { [K in Widok["w"]]: (w: Extract<Widok, { w: K }>, e: HTMLElement) 
     c.onpointerup = c.onpointercancel = (ev) => { if (ev.pointerId === palec) palec = -1; };
     const kolory = TUSZE.map((t) => { const b = przycisk("", t === k ? "tusz wybrany" : "tusz", () => { k = t; kolory.forEach((x) => x.classList.toggle("wybrany", x === b)); }); b.style.background = t; b.ariaLabel = `Kolor ${t}`; return b; });
     const gruby = przycisk("Cienko", "maly", () => { grubosc = grubosc === 12 ? 45 : 12; gruby.textContent = grubosc === 12 ? "Cienko" : "Grubo"; });
-    const poslij = () => { wyslij({ t: "rysunek", id: w.id, rysunek: r }); wyslane(e); };
+    const poslij = () => { odpowiedzNa({ t: "rysunek", id: w.id, rysunek: r }); wyslane(e); };
     maluj();
     e.append(h("h1", "", w.tytul), licznik(w.sekundy, poslij), c, h("div", "tusze", ...kolory),
-      h("div", "rzad", gruby, przycisk("Cofnij", "maly", () => { r.pop(); maluj(); }), przycisk("Gotowe", "duzy", poslij)));
+      h("div", "rzad", gruby, przycisk("Cofnij", "maly", () => { palec = -1; r.pop(); maluj(); }), przycisk("Gotowe", "duzy", poslij)));
   },
 };
 
-// Ekran telefonu nie gaśnie w trakcie gry (tam, gdzie przeglądarka to umie i strona idzie po https).
-const nieGasnij = () => { navigator.wakeLock?.request("screen").catch(() => {}); };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) nieGasnij(); });
-document.addEventListener("pointerdown", nieGasnij, { once: true });
+nieGasnij();
 
 const k = (q.get("k") ?? "").toUpperCase();
 if (zapis?.imie && /^[A-Z]{4}$/.test(k) && sessionStorage.getItem("w") === k) dolacz(k);

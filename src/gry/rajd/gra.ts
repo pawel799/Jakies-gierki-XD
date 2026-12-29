@@ -40,6 +40,7 @@ export const rajd: OpisGry = {
       g = plotno(sc.ekran, W * 2, H * 2);
       sc.gracze.forEach((_, i) => silniki.push(silnik(i % 2 ? 0.6 : -0.6)));
       sc.wszyscy({ w: "pad", a: "Gaz", b: "Hamulec" });
+      ton(440, 0.15); // „3”, resztę odliczania gra graj()
     }
 
     function graj(w: Wyscig, przed: number) {

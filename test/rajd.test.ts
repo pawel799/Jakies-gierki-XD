@@ -25,6 +25,21 @@ for (const [nr, { nazwa, plan }] of TRASY.entries()) {
   });
 }
 
+for (const [nr, { nazwa }] of TRASY.entries()) for (const x of [-0.45, 0.45]) {
+  test(`trasa „${nazwa}” ze startu ${x}: sam gaz bez skręcania się nie opłaca`, () => {
+    const czas = (skreca: boolean) => {
+      const w = nowyWyscig(1, nr);
+      w.auta[0].x = x;
+      while (!w.koniec && w.czas < 300) {
+        const { x: teraz } = w.auta[0];
+        krokWyscigu(w, [{ ...noweStery(), a: true, prawo: skreca && teraz < -0.3, lewo: skreca && teraz > 0.3 }]);
+      }
+      return w.czas;
+    };
+    assert.ok(czas(false) > czas(true) + 5, `gaz ${czas(false).toFixed(1)} s, ze skręcaniem ${czas(true).toFixed(1)} s`);
+  });
+}
+
 test("stłuczka zostawia ślad dla dźwięku", () => {
   const w = nowyWyscig(2);
   Object.assign(w.auta[0], { z: 1000, x: 0, v: 6000 });

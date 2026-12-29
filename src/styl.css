@@ -47,7 +47,11 @@ button { cursor: pointer; border: 0; border-radius: 14px; touch-action: manipula
 .pije { font-size: 5.5vh; font-weight: 900; padding: 2vh 3vw; border-radius: 2vh; background: var(--akcent); color: #1b1030; }
 .stan { position: absolute; bottom: 3vh; display: flex; gap: 2vw; font-size: 2.6vh; }
 .stan span { padding: 1vh 1vw; background: var(--karta); border-bottom: .5vh solid var(--k); border-radius: 1vh; white-space: pre; }
-.tiktok { height: 52vh; aspect-ratio: 9 / 16; border: 0; border-radius: 2vh; background: #000; }
+.tiktok { height: 52vh; width: 29.25vh; aspect-ratio: 9 / 16; border: 0; border-radius: 2vh; background: #000; }
+.quiz.zfilmem { gap: 1.5vh; padding: 3vh 6vw 12vh; }
+.zfilmem h1 { font-size: 5vh; }
+.zfilmem .tiktok { height: 50vh; width: 28.125vh; }
+.zfilmem .pije { font-size: 3.4vh; padding: 1.2vh 2vw; }
 .kartki { display: flex; gap: 1.5vw; align-items: center; justify-content: center; width: 100%; }
 .kartki figure { flex: 0 1 44vh; min-width: 0; }
 .kartki figcaption { font-size: 2.6vh; margin-bottom: 1vh; color: var(--cichy); }

@@ -37,6 +37,7 @@ function nowaPartia(): Pytanie[] {
   return partia;
 }
 
+const NIEOBECNY = 12; // sekundy
 const FILM = { start: 8, max: 30, poKoncu: 2 }; // sekundy: na rozruch, na cały film i po jego końcu
 
 export const pytania: OpisGry = {
@@ -48,7 +49,7 @@ export const pytania: OpisGry = {
     const lyki = sc.gracze.map(() => 0);
     const kolejka = tasuj(sc.gracze.map((_, i) => i));
     const odp = new Map<number, string>();
-    let nr = -1, osoba = 0, pytanychOsob = 0, poprawna = "", otwarte = false;
+    let nr = -1, osoba = 0, pytanychOsob = 0, poprawna = "", otwarte = false, nieMa = 0;
     let zegar: ReturnType<typeof setTimeout> | undefined;
     let tyka: ReturnType<typeof setInterval> | undefined;
     let sluchajFilmu: ((e: MessageEvent) => void) | undefined;
@@ -73,7 +74,8 @@ export const pytania: OpisGry = {
       const p = partia[nr], id = `p${nr}`;
       const glowa = h("div", "dzial", `${p.dzial} · ${nr + 1}/${partia.length}`);
       if (p.typ === "osoba") {
-        osoba = kolejka[pytanychOsob++ % n];
+        do osoba = kolejka[pytanychOsob++ % n]; while (!sc.gracze[osoba].online && sc.gracze.some((g) => g.online));
+        nieMa = 0;
         const kto = h("div", "kto", imie(osoba));
         kto.style.color = sc.gracze[osoba].kolor;
         pokaz("", glowa, kto, h("h1", "", p.tresc), h("p", "", "Gadasz na głos jak na spowiedzi albo pasujesz i pijesz"), czas(90, () => rozlicz()));
@@ -123,7 +125,9 @@ export const pytania: OpisGry = {
           pauza = FILM.start;
           let ruszyl = false;
           sluchajFilmu = (e) => {
-            if (e.source !== f.contentWindow || e.data?.type !== "onStateChange") return;
+            if (e.source !== f.contentWindow) return;
+            if (e.data?.type === "onPlayerError") { f.remove(); return dalejZa(5); } // usunięty albo TikTok odmówił
+            if (e.data?.type !== "onStateChange") return;
             if (e.data.value === 1 && !ruszyl) { ruszyl = true; dalejZa(FILM.max); }
             if (e.data.value === 0 && ruszyl) dalejZa(FILM.poKoncu);
           };
@@ -131,7 +135,7 @@ export const pytania: OpisGry = {
         }
       }
       for (const i of pija) lyki[i]++;
-      pokaz("rozwiazanie", h("h1", "", naglowek), h("p", "", opis), film, pija.size ? h("div", "pije", `🍺 ${[...pija].map(imie).join(", ")}`) : null);
+      pokaz(film ? "rozwiazanie zfilmem" : "rozwiazanie", h("h1", "", naglowek), h("p", "", opis), film, pija.size ? h("div", "pije", `🍺 ${[...pija].map(imie).join(", ")}`) : null);
       sc.gracze.forEach((g, i) => sc.widok(g.pid, { w: "czekaj", tytul: pija.has(i) ? "Chlejesz, kurwa! 🍺" : "Uff 😮‍💨", tekst: pija.has(i) ? "Na zdrowie. Bezalkoholowe też się liczy." : "Tym razem ci się, kurwa, upiekło" }));
       dalejZa(pauza);
     }
@@ -145,6 +149,10 @@ export const pytania: OpisGry = {
         odp.set(i, m.opcja);
         const wszyscyOdpowiedzieli = sc.gracze.every((g, j) => !g.online || odp.has(j));
         if (p.typ === "osoba" || (p.typ === "quiz" && m.opcja === "0") || wszyscyOdpowiedzieli) rozlicz();
+      },
+      klatka(dt) {
+        // Pytany zniknął i nie wraca: nie czekamy na niego półtorej minuty.
+        if (otwarte && partia[nr].typ === "osoba" && !sc.gracze[osoba].online) { if ((nieMa += dt) > NIEOBECNY) rozlicz(); } else nieMa = 0;
       },
       stop: stopZegar,
     };
