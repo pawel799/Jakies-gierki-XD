@@ -138,7 +138,7 @@ function petla(t: number) {
 function blad(tekst: string) {
   const b = h("button", "duzy", "Nowy pokój");
   b.onclick = () => { sessionStorage.removeItem("pokoj"); location.reload(); };
-  ekran.replaceChildren(h("div", "blad", h("h1", "", "Coś nie pykło"), h("p", "", tekst), b));
+  ekran.replaceChildren(h("div", "blad", h("h1", "", "Coś się zjebało"), h("p", "", tekst), b));
 }
 
 async function wejdz() {
