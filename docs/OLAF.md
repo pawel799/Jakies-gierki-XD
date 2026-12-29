@@ -52,9 +52,9 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 5. Sylwester Bros
 
-- [ ] Dwa nowe poziomy z klocków w `src/gry/platformowka/poziomy.ts` (test sam sprawdzi, czy da się je przejść)
-- [ ] Jeden nowy wróg albo power-up
-- [ ] Dźwięki skoku i monety
+- [x] Dwa nowe poziomy z klocków w `src/gry/platformowka/poziomy.ts` (test sam sprawdzi, czy da się je przejść)
+- [x] Jeden nowy wróg albo power-up
+- [x] Dźwięki skoku i monety
 
 **Skille:** `tdd`, `visual-lab`. **Technologie:** Canvas 2D, Web Audio.
 

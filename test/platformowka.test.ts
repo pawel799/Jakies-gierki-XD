@@ -37,3 +37,17 @@ test("pierwszy na mecie dostaje więcej, spóźnialscy mają 15 s", () => {
   const [a, b] = punktyPoziomu(s);
   assert.ok(a > b);
 });
+
+test("szampan chroni przed wrogiem i kolcami, ale nie przed dziurą, i się kończy", () => {
+  const mapa = (rzad: string, ziemia: string) => [...Array(9).fill(".".repeat(24)), rzad, ziemia, ziemia];
+  const wPrawo = { ...noweStery(), prawo: true };
+  const jedz = (s: Swiat, sekundy: number) => { for (let k = 0; k < 60 * sekundy; k++) krok(s, [wPrawo]); return s.ludziki[0]; };
+  const pelna = "#".repeat(24);
+  assert.ok(jedz(nowySwiat(mapa(".S....E..^..............", pelna), 1), 3).zgony > 0);
+  const z = nowySwiat(mapa(".S.P..E..^..............", pelna), 1);
+  assert.equal(jedz(z, 2.5).zgony, 0);
+  assert.ok(z.ludziki[0].szampan > 0);
+  assert.equal(z.wrogowie[0].zyje, false);
+  assert.equal(jedz(z, 7).szampan, 0);
+  assert.ok(jedz(nowySwiat(mapa(".S.P....................", "########......##########"), 1), 3).zgony > 0);
+});
