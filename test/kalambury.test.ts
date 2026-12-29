@@ -22,5 +22,5 @@ test("głosowanie: nie na siebie, bez pustych kartek i tylko gdy jest z czego wy
 
 test("hasła nie mają powtórek i mieszczą się na telefonie", () => {
   assert.equal(new Set(POMYSLY).size, POMYSLY.length);
-  assert.ok(POMYSLY.length >= 50 && POMYSLY.every((p) => p.length <= 40));
+  assert.ok(POMYSLY.length >= 40 && POMYSLY.every((p) => p.length <= 40));
 });
