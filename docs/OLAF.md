@@ -1,6 +1,6 @@
 # Olaf, to robisz ty 🍻
 
-Baza działa: menu, pokoje, telefony i cztery grywalne gry. Od tego miejsca przejmujesz całość. Termin to **31.12 wieczorem**, więc rób po kolei; punkty 1–3 są konieczne, reszta to bajery.
+Baza działa: menu, pokoje, telefony i cztery grywalne gry. Od tego miejsca przejmujesz całość. Termin to **31.12 wieczorem**, więc rób po kolei; punkty 1–3 i hasła z punktu 6 są konieczne, reszta to bajery.
 
 **Zanim zaczniesz**
 
@@ -16,7 +16,7 @@ Kod Workera jest w `src/worker/`, ustawienia w `wrangler.jsonc`. Stawiasz go na 
 - [ ] Konto na Cloudflare i `npx wrangler login`
 - [ ] `npm run deploy`, adres `*.workers.dev` wpisz do README
 - [ ] Przeczytaj `src/worker/index.ts` i ogarnij, jak działa pokój, bo w sylwestra ty to naprawiasz
-- [x] Limit na zakładanie pokoi (`POST /api/nowy`), żeby nikt obcy nie nabił zużycia
+- [ ] Limit na zakładanie pokoi (`POST /api/nowy`), żeby nikt obcy nie nabił zużycia
 
 **Gotowe, gdy:** 4 telefony na danych komórkowych (nie na Wi-Fi) grają na telewizorze przez ten adres.
 **Skille:** `diagnose`, `tdd`. **Technologie:** Cloudflare Workers, Durable Objects, WebSocket, Wrangler.
@@ -27,6 +27,7 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 - [ ] Research po polsku: TikTok, Facebook, Reddit, X
 - [x] Talia do co najmniej 150 pytań: dla par, ostre, przeszłość, alkohol i używki, zagadki na refleks, przerywniki
+- [ ] Teksty i żarty bierz z aktualnych polskich memów, nie z głowy. Przy okazji zbieraj hasła do punktu 6
 - [x] Pisz normalnie, po polsku, z wulgaryzmami, tak jak w obecnej talii. Grzeczne pytania wypad
 - [x] Co najmniej 20 rund „co to za mem”, tylko polskie, z TikTokiem na rozwiązanie. Do `mem(…)` na końcu dopisujesz numer z linku `/video/123…`
 - [ ] Obejrzyj każdy film w grze na telewizorze: czy się odtwarza, czy ma dźwięk, czy nie został usunięty
@@ -60,10 +61,11 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 6. Głuchy telefon
 
-- [ ] Więcej haseł w `POMYSLY` w `src/gry/kalambury/gra.ts`
+- [ ] **Najpierw to:** wymień hasła w `POMYSLY` w `src/gry/kalambury/gra.ts`. Obecne są wymyślone z głowy i słabe. Poszukaj **aktualnych polskich memów** (TikTok, X, Reddit, Facebook, ostatnie miesiące) i zrób z nich co najmniej 40 haseł
+- [ ] Hasło ma się dać narysować w 90 sekund, mieć kilka słów i być znane całej ekipie. Wulgaryzmy mile widziane
 - [ ] Głosowanie na najlepszy rysunek po każdej historii; teraz wszyscy dostają po 5 punktów
 
-**Skille:** `grilling` do ustalenia zasad, potem `tdd`. **Technologie:** Canvas 2D, Pointer Events.
+**Skille:** `deep-research` i `agent-browser` do memów, `grilling` do ustalenia zasad głosowania, potem `tdd`. **Technologie:** Canvas 2D, Pointer Events.
 
 ## Skille
 
