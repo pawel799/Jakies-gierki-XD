@@ -47,6 +47,34 @@ const doMenu = async ({ tv, tel }) => {
 const trzymaj = (p, klasa, typ) => p.locator(`.guzik.${klasa}`).dispatchEvent(typ, { pointerId: 1, bubbles: true });
 
 const TESTY = {
+  // Zablokowany telefon: gniazdo wygląda na otwarte, ale nic już nie przechodzi. Po odblokowaniu gracz ma wrócić na swoje miejsce.
+  async powrot() {
+    const tvCtx = await chrome.newContext({ viewport: { width: 1280, height: 720 } });
+    const tv = await tvCtx.newPage();
+    await tv.goto(URL_);
+    const kod = await tv.locator(".kod").textContent();
+    const tel = await (await chrome.newContext({ viewport: { width: 390, height: 780 } })).newPage();
+    tel.on("pageerror", (e) => bledy.push(`powrot: ${e}`));
+    let martwe = false, polaczen = 0;
+    await tel.routeWebSocket(/\/api\/pokoj\//, (ws) => {
+      const nr = ++polaczen, serwer = ws.connectToServer();
+      ws.onMessage((m) => { if (!(martwe && nr === 1)) serwer.send(m); });
+      serwer.onMessage((m) => { if (!(martwe && nr === 1)) ws.send(m); });
+    });
+    await tel.goto(`${URL_}/pad?k=${kod}`);
+    await tel.getByLabel("Imię").fill("Olaf");
+    await tel.getByRole("button", { name: "Wchodzę" }).click();
+    await tel.getByRole("button", { name: "Głuchy telefon" }).waitFor();
+    martwe = true;
+    await tel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    for (let i = 0; i < 80 && polaczen < 2; i++) await spij(100);
+    assert.equal(polaczen, 2, "telefon nie połączył się ponownie");
+    await spij(500);
+    await tel.getByRole("button", { name: "Głuchy telefon" }).click();
+    await tel.locator("textarea").waitFor({ timeout: 5000 });
+    assert.equal(await tv.locator(".odpowiedzi span").count(), 1); // ten sam gracz, a nie drugi
+  },
+
   async platformowka() {
     const p = await pokoj("platformowka", "poziom");
     await zrzut(p.tv, "menu");

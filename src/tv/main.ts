@@ -95,14 +95,19 @@ function zamknij() {
   menu();
 }
 
+/** Zerwany telefon nie wyśle puszczenia, więc bez tego auto jechałoby samo. */
+function puscPrzyciski(pid: string) {
+  const i = gra?.sklad.indexOf(pid) ?? -1;
+  if (i >= 0) for (const b of ["lewo", "prawo", "a", "b"] as const) gra!.g.wejscie(i, { t: "btn", b, wcisniety: false });
+}
+
 function odebrano(m: DoTv) {
   const g = gracze.find((x) => x.pid === m.pid);
   if (m.t === "wyszedl") {
     if (!g) return;
     g.online = false;
     if (!gra) return menu();
-    const i = gra.sklad.indexOf(g.pid);
-    if (i >= 0) for (const b of ["lewo", "prawo", "a", "b"] as const) gra.g.wejscie(i, { t: "btn", b, wcisniety: false });
+    puscPrzyciski(g.pid);
     for (const x of gracze) poslij(x.pid); // korona mogła przejść dalej
     return;
   }
@@ -117,6 +122,7 @@ function odebrano(m: DoTv) {
       else return wyslij({ do: m.pid, m: { t: "pelno" } satisfies DoPada });
     }
     if (!gra) return menu();
+    puscPrzyciski(m.pid);
     if (!widoki.has(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
     for (const x of gracze) poslij(x.pid);
     return;
