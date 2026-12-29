@@ -1,4 +1,5 @@
 // Telewizor + 4 telefony w prawdziwym Chrome. Najpierw `npm run dev`, potem `npm run e2e`.
+// Bez Chrome: PRZEGLADARKA=msedge npm run e2e.
 // Każda gra ma własny pokój, wszystkie lecą równolegle. Zrzuty lądują w test/zrzuty/.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -10,7 +11,7 @@ mkdirSync("test/zrzuty", { recursive: true });
 const zrzut = (s, n) => s.screenshot({ path: `test/zrzuty/${n}.png` });
 const spij = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const chrome = await chromium.launch({ channel: "chrome", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
+const chrome = await chromium.launch({ channel: process.env.PRZEGLADARKA ?? "chrome", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
 const bledy = [];
 
 async function pokoj(nazwa, obrot = "pion") {
@@ -124,8 +125,15 @@ const TESTY = {
         await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Gotowe" }).click()));
       }
     }
+    // Telefon może chwilę pokazywać poprzednią stronę, a stare „Dalej” gra ignoruje, więc klikamy do skutku.
+    const strona = () => p.tv.evaluate(() => document.querySelector(".wyniki") ? "koniec" : `${document.querySelector(".dzial")?.textContent} ${document.querySelectorAll(".kartki figure").length}`);
     for (let k = 0; k < 16; k++) {
-      await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click();
+      const przed = await strona();
+      for (let proba = 0; proba < 40 && (await strona()) === przed; proba++) {
+        await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click({ timeout: 250 }).catch(() => {});
+        await spij(100);
+      }
+      assert.notEqual(await strona(), przed, `album stanął po ${k} kliknięciach`);
       if (k === 2) { await spij(300); await zrzut(p.tv, "kalambury"); }
     }
     await p.tv.locator(".wyniki").waitFor();
