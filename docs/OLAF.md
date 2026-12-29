@@ -26,10 +26,10 @@ Kod Workera jest w `src/worker/`, ustawienia w `wrangler.jsonc`. Stawiasz go na 
 W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu jeszcze **nie było** i żaden mem nie ma podpiętego TikToka.
 
 - [ ] Research po polsku: TikTok, Facebook, Reddit, X
-- [ ] Talia do co najmniej 150 pytań: dla par, ostre, przeszłość, alkohol i używki, zagadki na refleks, przerywniki
+- [x] Talia do co najmniej 150 pytań: dla par, ostre, przeszłość, alkohol i używki, zagadki na refleks, przerywniki
 - [ ] Teksty i żarty bierz z aktualnych polskich memów, nie z głowy. Przy okazji zbieraj hasła do punktu 6
-- [ ] Pisz normalnie, po polsku, z wulgaryzmami, tak jak w obecnej talii. Grzeczne pytania wypad
-- [ ] Co najmniej 20 rund „co to za mem”, tylko polskie, z TikTokiem na rozwiązanie. Do `mem(…)` na końcu dopisujesz numer z linku `/video/123…`
+- [x] Pisz normalnie, po polsku, z wulgaryzmami, tak jak w obecnej talii. Grzeczne pytania wypad
+- [x] Co najmniej 20 rund „co to za mem”, tylko polskie, z TikTokiem na rozwiązanie. Do `mem(…)` na końcu dopisujesz numer z linku `/video/123…`
 - [ ] Obejrzyj każdy film w grze na telewizorze: czy się odtwarza, czy ma dźwięk, czy nie został usunięty
 
 **Gotowe, gdy:** dwie partie z rzędu prawie bez powtórek i każdy TikTok się odpala.
