@@ -66,6 +66,7 @@ const TESTY = {
   async rajd() {
     const p = await pokoj("rajd", "poziom");
     await graj(p.tel, "Rajd Osiedlowy");
+    await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Zakopianka" }).click()));
     await p.tel[3].locator(".guzik.a").waitFor();
     for (const t of p.tel) { await t.locator(".guzik.a").evaluate((e) => { e.setPointerCapture = () => {}; }); await trzymaj(t, "a", "pointerdown"); }
     await spij(7000);

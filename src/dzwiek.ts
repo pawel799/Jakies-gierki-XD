@@ -52,3 +52,31 @@ export function szum(s: number, glosno = 0.3, hz = 900) {
   z.connect(f).connect(g).connect(glosnosc);
   z.start();
 }
+
+/** Warkot, który trwa do `stop`. `strona` od -1 (lewy głośnik) do 1 (prawy). */
+export function silnik(strona: number) {
+  let o: OscillatorNode | null = null, g: GainNode;
+  return {
+    /** predkosc 0..1; bez gazu ciszej. Rusza też wtedy, gdy ktoś odblokuje dźwięk w połowie wyścigu. */
+    obroty(predkosc: number, gaz: boolean) {
+      const a = audio();
+      if (!a) return;
+      if (!o) {
+        o = a.createOscillator();
+        o.type = "sawtooth";
+        g = a.createGain();
+        g.gain.value = 0;
+        const f = a.createBiquadFilter(), p = a.createStereoPanner();
+        f.type = "lowpass";
+        f.frequency.value = 700;
+        p.pan.value = strona;
+        o.connect(f).connect(g).connect(p).connect(glosnosc);
+        o.start();
+      }
+      const bieg = (predkosc * 4) % 1; // cztery biegi: obroty rosną i spadają
+      o.frequency.setTargetAtTime(45 + predkosc * 70 + bieg * 35, a.currentTime, 0.05);
+      g.gain.setTargetAtTime(gaz ? 0.09 : 0.04, a.currentTime, 0.08);
+    },
+    stop() { o?.stop(); o = null; },
+  };
+}

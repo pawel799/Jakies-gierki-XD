@@ -1,11 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { noweStery } from "../src/gry/gra.ts";
-import { krokWyscigu, miejsca, nowyWyscig, ODC, zbudujTrase } from "../src/gry/rajd/sim.ts";
+import { krokWyscigu, miejsca, nowyWyscig, ODC, TRASY, zbudujTrase } from "../src/gry/rajd/sim.ts";
 
-test("trasa zamyka się bez uskoku", () => {
-  const t = zbudujTrase();
-  assert.ok(Math.abs(t[0].y - t.at(-1)!.y) < 20);
+for (const [nr, { nazwa, plan }] of TRASY.entries()) {
+  test(`trasa „${nazwa}” zamyka się bez uskoku`, () => {
+    const t = zbudujTrase(plan);
+    assert.ok(Math.abs(t[0].y - t.at(-1)!.y) < 20);
+  });
+
+  test(`trasa „${nazwa}”: kierowca z refleksem pół sekundy prawie nie zwiedza pobocza`, () => {
+    const w = nowyWyscig(1, nr);
+    const tor: number[] = [];
+    let pobocze = 0;
+    while (!w.koniec && w.czas < 300) {
+      tor.push(w.auta[0].x);
+      const x = tor[Math.max(0, tor.length - 31)];
+      krokWyscigu(w, [{ ...noweStery(), a: true, prawo: x < -0.3, lewo: x > 0.3 }]);
+      if (Math.abs(w.auta[0].x) > 1) pobocze++;
+    }
+    assert.ok(w.koniec);
+    assert.ok(pobocze / tor.length < 0.05, `pobocze: ${Math.round(100 * pobocze / tor.length)}%`);
+    assert.ok(w.czas > 40 && w.czas < 120, `wyścig trwał ${Math.round(w.czas)} s`);
+  });
+}
+
+test("stłuczka zostawia ślad dla dźwięku", () => {
+  const w = nowyWyscig(2);
+  Object.assign(w.auta[0], { z: 1000, x: 0, v: 6000 });
+  Object.assign(w.auta[1], { z: 1100, x: 0, v: 1000 });
+  krokWyscigu(w, [noweStery(), noweStery()]);
+  assert.ok(w.stluczka > 0.5);
 });
 
 test("kto skręca i trzyma się drogi, wygrywa z tym, kto tylko trzyma gaz", () => {
