@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env*
+test/zrzuty/
+*.log
+# Prywatne skille nie idą do publicznego repo
+.claude/skills/*
+!.claude/skills/agent-browser/

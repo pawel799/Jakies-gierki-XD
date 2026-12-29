@@ -1,0 +1,9 @@
+// Jeden Worker serwuje stronę (dist/) i pokoje (Durable Object na każdy kod pokoju).
+{
+  "name": "jakies-gierki-xd",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "POKOJ", "class_name": "Pokoj" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Pokoj"] }]
+}

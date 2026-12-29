@@ -1,0 +1,143 @@
+// Telewizor + 4 telefony w prawdziwym Chrome. Najpierw `npm run dev`, potem `npm run e2e`.
+// Każda gra ma własny pokój, wszystkie lecą równolegle. Zrzuty lądują w test/zrzuty/.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+
+const URL_ = process.env.URL_GRY ?? "http://127.0.0.1:8787";
+const IMIONA = ["Pawel", "Olaf", "Kasia", "Zuza"];
+mkdirSync("test/zrzuty", { recursive: true });
+const zrzut = (s, n) => s.screenshot({ path: `test/zrzuty/${n}.png` });
+const spij = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const chrome = await chromium.launch({ channel: "chrome", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
+const bledy = [];
+
+async function pokoj(nazwa, obrot = "pion") {
+  const tvCtx = await chrome.newContext({ viewport: { width: 1280, height: 720 } });
+  const tv = await tvCtx.newPage();
+  tv.on("pageerror", (e) => bledy.push(`${nazwa} tv: ${e}`));
+  await tv.goto(URL_);
+  const kod = await tv.locator(".kod").textContent();
+  const tel = [];
+  for (const imie of IMIONA) {
+    const ctx = await chrome.newContext({ viewport: obrot === "pion" ? { width: 390, height: 780 } : { width: 780, height: 390 }, hasTouch: true, isMobile: true });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => bledy.push(`${nazwa} ${imie}: ${e}`));
+    await p.goto(`${URL_}/pad?k=${kod}`);
+    await p.getByLabel("Imię").fill(imie);
+    await p.getByRole("button", { name: "Wchodzę" }).click();
+    await p.locator(".widok").waitFor();
+    tel.push(p);
+  }
+  await tv.locator(".gracz b", { hasText: "Zuza" }).waitFor();
+  return { tv, tel, kod };
+}
+const graj = (tel, nazwa) => tel[0].getByRole("button", { name: nazwa }).click();
+const doMenu = async ({ tv, tel }) => {
+  await tel[0].getByRole("button", { name: "↩ Menu" }).click();
+  await tel[0].getByRole("button", { name: "Na pewno?" }).click();
+  await tv.locator(".kafelki").waitFor();
+};
+const trzymaj = (p, klasa, typ) => p.locator(`.guzik.${klasa}`).dispatchEvent(typ, { pointerId: 1, bubbles: true });
+
+const TESTY = {
+  async platformowka() {
+    const p = await pokoj("platformowka", "poziom");
+    await zrzut(p.tv, "menu");
+    await zrzut(p.tel[0], "tel-menu");
+    await graj(p.tel, "Sylwester Bros");
+    await p.tel[3].locator(".guzik.a").waitFor();
+    await zrzut(p.tel[1], "tel-pad");
+    await spij(3000);
+    const skok = async (t) => { await t.locator(".guzik.a").tap(); };
+    await p.tel[0].locator(".guzik.prawo").evaluate((e) => { e.setPointerCapture = () => {}; });
+    await trzymaj(p.tel[0], "prawo", "pointerdown");
+    for (let i = 0; i < 6; i++) { await spij(500); await skok(p.tel[i % 4]); }
+    await zrzut(p.tv, "platformowka");
+    await doMenu(p);
+  },
+
+  async rajd() {
+    const p = await pokoj("rajd", "poziom");
+    await graj(p.tel, "Rajd Osiedlowy");
+    await p.tel[3].locator(".guzik.a").waitFor();
+    for (const t of p.tel) { await t.locator(".guzik.a").evaluate((e) => { e.setPointerCapture = () => {}; }); await trzymaj(t, "a", "pointerdown"); }
+    await spij(7000);
+    await zrzut(p.tv, "rajd");
+    // Gracz znika w trakcie i wraca: dostaje z powrotem swój pad.
+    await p.tel[2].reload();
+    await p.tel[2].locator(".guzik.a").waitFor();
+    await doMenu(p);
+  },
+
+  async pytania() {
+    const p = await pokoj("pytania");
+    await graj(p.tel, "Prawda albo flaszka");
+    for (let r = 1; r <= 6; r++) {
+      await p.tv.locator(".dzial", { hasText: `${r}/16` }).waitFor({ timeout: 15000 });
+      await spij(300);
+      if (r === 1) { await zrzut(p.tv, "pytania"); }
+      for (const t of p.tel) {
+        const o = t.locator(".opcja").first();
+        if (await o.isVisible().catch(() => false)) await o.click({ timeout: 1000 }).catch(() => {});
+      }
+      await p.tv.locator(".rozwiazanie").waitFor({ timeout: 5000 });
+      if (r === 2) await zrzut(p.tv, "pytania-wynik");
+    }
+    await doMenu(p);
+  },
+
+  async kalambury() {
+    const p = await pokoj("kalambury");
+    await graj(p.tel, "Głuchy telefon");
+    const rysuj = async (t, i) => {
+      const b = await t.locator(".kartka").boundingBox();
+      for (let k = 0; k < 3; k++) {
+        await t.mouse.move(b.x + 40, b.y + 60 + k * 60 + i * 10);
+        await t.mouse.down();
+        await t.mouse.move(b.x + b.width - 50, b.y + 100 + k * 50, { steps: 6 });
+        await t.mouse.up();
+      }
+    };
+    const pisz = (t, tekst) => t.locator("textarea").fill(tekst).then(() => t.getByRole("button", { name: "Gotowe" }).click());
+    await Promise.all(p.tel.map((t, i) => pisz(t, `Haslo ${IMIONA[i]}`)));
+    await Promise.all(p.tel.map((t) => t.locator(".widok.rysuj").waitFor()));
+    assert.match(await p.tel[1].locator("h1").textContent(), /Haslo Kasia/); // Olaf rysuje hasło kolejnej osoby
+    await rysuj(p.tel[0], 0);
+    // Odświeżony telewizor wraca do menu tego samego pokoju, z tym samym składem i szefem.
+    await p.tv.reload();
+    await p.tv.waitForFunction(() => document.querySelectorAll(".gracz:not(.off):not(.pusty)").length === 4);
+    assert.deepEqual(await p.tv.locator(".gracz b").allTextContents(), IMIONA);
+    await graj(p.tel, "Głuchy telefon");
+    await Promise.all(p.tel.map((t) => t.locator("textarea").waitFor()));
+    await Promise.all(p.tel.map((t, i) => pisz(t, `Haslo ${IMIONA[i]}`)));
+    for (const e of [1, 2, 3]) {
+      if (e === 2) {
+        await Promise.all(p.tel.map((t) => t.locator(".widok.zgadnij").waitFor()));
+        await zrzut(p.tel[0], "tel-zgadnij");
+        await Promise.all(p.tel.map((t, i) => pisz(t, `To chyba ${IMIONA[i]}`)));
+      } else {
+        await Promise.all(p.tel.map((t) => t.locator(".widok.rysuj").waitFor()));
+        for (const [i, t] of p.tel.entries()) await rysuj(t, i);
+        if (e === 1) await zrzut(p.tel[0], "tel-rysuj");
+        await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Gotowe" }).click()));
+      }
+    }
+    for (let k = 0; k < 16; k++) {
+      await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click();
+      if (k === 2) { await spij(300); await zrzut(p.tv, "kalambury"); }
+    }
+    await p.tv.locator(".wyniki").waitFor();
+  },
+};
+
+const wybrane = process.argv.slice(2);
+const wyniki = await Promise.allSettled(Object.entries(TESTY).filter(([n]) => !wybrane.length || wybrane.includes(n)).map(async ([n, f]) => {
+  const t = Date.now();
+  try { await f(); console.log(`ok   ${n} (${Math.round((Date.now() - t) / 1000)} s)`); }
+  catch (e) { console.log(`BŁĄD ${n}: ${String(e?.message ?? e).slice(0, 700)}`); throw e; }
+}));
+await chrome.close();
+if (bledy.length) console.log("Błędy w konsoli:\n" + bledy.join("\n"));
+process.exit(bledy.length || wyniki.some((w) => w.status === "rejected") ? 1 : 0);
