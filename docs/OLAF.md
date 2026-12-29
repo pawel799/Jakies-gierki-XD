@@ -60,8 +60,8 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 6. Głuchy telefon
 
-- [ ] Więcej haseł w `POMYSLY` w `src/gry/kalambury/gra.ts`
-- [ ] Głosowanie na najlepszy rysunek po każdej historii; teraz wszyscy dostają po 5 punktów
+- [x] Więcej haseł w `POMYSLY` w `src/gry/kalambury/hasla.ts`
+- [x] Głosowanie na najlepszy rysunek: 5 punktów za udział i 5 za każdy głos
 
 **Skille:** `grilling` do ustalenia zasad, potem `tdd`. **Technologie:** Canvas 2D, Pointer Events.
 
