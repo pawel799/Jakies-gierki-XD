@@ -16,7 +16,7 @@ Kod Workera jest w `src/worker/`, ustawienia w `wrangler.jsonc`. Stawiasz go na 
 - [ ] Konto na Cloudflare i `npx wrangler login`
 - [ ] `npm run deploy`, adres `*.workers.dev` wpisz do README
 - [ ] Przeczytaj `src/worker/index.ts` i ogarnij, jak działa pokój, bo w sylwestra ty to naprawiasz
-- [ ] Limit na zakładanie pokoi (`POST /api/nowy`), żeby nikt obcy nie nabił zużycia
+- [x] Limit na zakładanie pokoi (`POST /api/nowy`), żeby nikt obcy nie nabił zużycia
 
 **Gotowe, gdy:** 4 telefony na danych komórkowych (nie na Wi-Fi) grają na telewizorze przez ten adres.
 **Skille:** `diagnose`, `tdd`. **Technologie:** Cloudflare Workers, Durable Objects, WebSocket, Wrangler.

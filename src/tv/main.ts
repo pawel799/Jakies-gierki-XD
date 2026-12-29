@@ -147,7 +147,7 @@ async function wejdz() {
   if (p) gracze.push(...(JSON.parse(sessionStorage.getItem("gracze") ?? "[]") as Gracz[]).map((g) => ({ ...g, online: false })));
   else {
     const r = await fetch("/api/nowy", { method: "POST" });
-    if (!r.ok) throw new Error("Nie udało się otworzyć pokoju.");
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.blad ?? "Nie udało się otworzyć pokoju.");
     p = (await r.json()) as { kod: string; klucz: string };
     sessionStorage.setItem("pokoj", JSON.stringify(p));
   }
