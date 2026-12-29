@@ -125,8 +125,15 @@ const TESTY = {
         await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Gotowe" }).click()));
       }
     }
+    // Telefon może chwilę pokazywać poprzednią stronę, a stare „Dalej” gra ignoruje, więc klikamy do skutku.
+    const strona = () => p.tv.evaluate(() => document.querySelector(".wyniki") ? "koniec" : `${document.querySelector(".dzial")?.textContent} ${document.querySelectorAll(".kartki figure").length}`);
     for (let k = 0; k < 16; k++) {
-      await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click();
+      const przed = await strona();
+      for (let proba = 0; proba < 40 && (await strona()) === przed; proba++) {
+        await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click({ timeout: 250 }).catch(() => {});
+        await spij(100);
+      }
+      assert.notEqual(await strona(), przed, `album stanął po ${k} kliknięciach`);
       if (k === 2) { await spij(300); await zrzut(p.tv, "kalambury"); }
     }
     await p.tv.locator(".wyniki").waitFor();
