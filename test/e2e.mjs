@@ -1,4 +1,5 @@
 // Telewizor + 4 telefony w prawdziwym Chrome. Najpierw `npm run dev`, potem `npm run e2e`.
+// Bez Chrome: PRZEGLADARKA=msedge npm run e2e.
 // Każda gra ma własny pokój, wszystkie lecą równolegle. Zrzuty lądują w test/zrzuty/.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -10,7 +11,7 @@ mkdirSync("test/zrzuty", { recursive: true });
 const zrzut = (s, n) => s.screenshot({ path: `test/zrzuty/${n}.png` });
 const spij = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const chrome = await chromium.launch({ channel: "chrome", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
+const chrome = await chromium.launch({ channel: process.env.PRZEGLADARKA ?? "chrome", args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
 const bledy = [];
 
 async function pokoj(nazwa, obrot = "pion") {
