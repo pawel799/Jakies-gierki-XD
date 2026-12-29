@@ -6,6 +6,8 @@ button { cursor: pointer; border: 0; border-radius: 14px; touch-action: manipula
 :focus-visible { outline: 3px solid var(--akcent); outline-offset: 2px; }
 .zerwane::after { content: "Łączę ponownie…"; position: fixed; inset: 0 0 auto; padding: 8px; background: #d7263d; text-align: center; font-weight: 700; z-index: 9; }
 
+.cicho .menu::after { content: "🔇 Kliknij albo naciśnij OK na pilocie, żeby był dźwięk"; position: fixed; inset: auto 0 0; padding: .6vh; background: var(--karta); color: var(--cichy); text-align: center; font-size: 2.2vh; }
+
 /* Telewizor: rozmiary od wysokości ekranu, żeby było czytelne z kanapy */
 .tv { overflow: hidden; font-size: 2.2vh; }
 .tv main { height: 100%; }

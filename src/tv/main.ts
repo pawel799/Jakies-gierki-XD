@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import type { DoPada, DoTv, Gracz, Widok } from "../protokol.ts";
 import { KOLORY, sprawdz } from "../protokol.ts";
 import { h, polacz } from "../wspolne.ts";
+import { odblokujDzwiek } from "../dzwiek.ts";
 import type { Gra } from "../gry/gra.ts";
 import { GRY } from "../gry/lista.ts";
 
@@ -159,6 +160,7 @@ async function wejdz() {
     stan: (ok) => { document.body.classList.toggle("zerwane", !ok); if (ok) for (const g of gracze) poslij(g.pid); },
     koniec: blad,
   });
+  odblokujDzwiek((ok) => document.body.classList.toggle("cicho", !ok));
   menu();
   requestAnimationFrame(petla);
 }
