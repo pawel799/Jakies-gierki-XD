@@ -13,7 +13,7 @@ export function losujPartie(talia: Pytanie[] = TALIA): Pytanie[] {
 }
 
 export const pytania: OpisGry = {
-  id: "pytania", nazwa: "Prawda albo flaszka", ikona: "🍻", opis: "Ostre pytania, zagadki na refleks i cytaty. Nie odpowiadasz, to pijesz.",
+  id: "pytania", nazwa: "Prawda albo flaszka", ikona: "🍻", opis: "Ostre pytania, zagadki na refleks i cytaty. Nie odpowiadasz, to chlejesz.",
   start(sc) {
     const n = sc.gracze.length;
     const partia = losujPartie();
@@ -47,12 +47,12 @@ export const pytania: OpisGry = {
         osoba = kolejka[pytanychOsob++ % n];
         const kto = h("div", "kto", imie(osoba));
         kto.style.color = sc.gracze[osoba].kolor;
-        pokaz("", glowa, kto, h("h1", "", p.tresc), h("p", "", "Odpowiadasz na głos albo pasujesz i pijesz"), czas(90, () => rozlicz()));
+        pokaz("", glowa, kto, h("h1", "", p.tresc), h("p", "", "Gadasz na głos jak na spowiedzi albo pasujesz i pijesz"), czas(90, () => rozlicz()));
         sc.gracze.forEach((g, i) => sc.widok(g.pid, i === osoba
           ? { w: "wybor", id, tytul: p.tresc, sekundy: 90, opcje: [{ id: "ok", tekst: "Odpowiedziane ✅" }, { id: "pas", tekst: "Pas, piję 🍺" }] }
-          : { w: "czekaj", tytul: `Odpowiada ${sc.gracze[osoba].imie}`, tekst: "Słuchaj uważnie, przyda się na później" }));
+          : { w: "czekaj", tytul: `Odpowiada ${sc.gracze[osoba].imie}`, tekst: "Słuchaj, kurwa, uważnie, przyda się na później" }));
       } else if (p.typ === "kto") {
-        pokaz("", glowa, h("h1", "", `Kto z was ${p.tresc}`), h("p", "", "Głosujcie na telefonach"), czas(25, () => rozlicz()));
+        pokaz("", glowa, h("h1", "", `Kto z was ${p.tresc}`), h("p", "", "Głosujcie na telefonach, bez litości"), czas(25, () => rozlicz()));
         sc.wszyscy({ w: "wybor", id, tytul: `Kto z was ${p.tresc}`, sekundy: 25, opcje: sc.gracze.map((_, i) => ({ id: String(i), tekst: imie(i) })) });
       } else {
         poprawna = p.opcje[0];
@@ -70,20 +70,20 @@ export const pytania: OpisGry = {
       let naglowek = "", opis = "", film: HTMLElement | null = null, pauza = 5;
       const pija = new Set<number>();
       if (p.typ === "osoba") {
-        if (odp.get(osoba) === "ok") { punkty[osoba] += 5; naglowek = "Szacun!"; opis = `${imie(osoba)} +5 pkt`; pauza = 3; }
-        else { pija.add(osoba); naglowek = "Pas!"; }
+        if (odp.get(osoba) === "ok") { punkty[osoba] += 5; naglowek = "No i zajebiście!"; opis = `${imie(osoba)} +5 pkt`; pauza = 3; }
+        else { pija.add(osoba); naglowek = "Pękasz? To chlej!"; }
       } else if (p.typ === "kto") {
         const glosy = sc.gracze.map((_, i) => [...odp.values()].filter((o) => o === String(i)).length);
         const max = Math.max(...glosy);
         if (max) glosy.forEach((g, i) => { if (g === max) pija.add(i); });
-        naglowek = max ? `${[...pija].map(imie).join(" i ")}` : "Nikt nie głosował";
+        naglowek = max ? `${[...pija].map(imie).join(" i ")}` : "Nikt, kurwa, nie głosował";
         opis = sc.gracze.map((_, i) => `${imie(i)}: ${glosy[i]}`).join("   ");
       } else {
         const dobry = [...odp].find(([, o]) => o === "0")?.[0];
         if (dobry !== undefined) punkty[dobry] += 5;
         sc.gracze.forEach((g, i) => { if (g.online && odp.get(i) !== "0" && (odp.has(i) || dobry === undefined)) pija.add(i); });
         naglowek = poprawna;
-        opis = dobry !== undefined ? `Najszybciej: ${imie(dobry)} +5 pkt` : "Nikt nie trafił";
+        opis = dobry !== undefined ? `Najszybciej: ${imie(dobry)} +5 pkt` : "Nikt nie trafił, banda debili";
         if (p.tiktok && /^\d+$/.test(p.tiktok)) {
           const f = document.createElement("iframe");
           f.src = `https://www.tiktok.com/player/v1/${p.tiktok}?autoplay=1`;
@@ -95,7 +95,7 @@ export const pytania: OpisGry = {
       }
       for (const i of pija) lyki[i]++;
       pokaz("rozwiazanie", h("h1", "", naglowek), h("p", "", opis), film, pija.size ? h("div", "pije", `🍺 ${[...pija].map(imie).join(", ")}`) : null);
-      sc.gracze.forEach((g, i) => sc.widok(g.pid, { w: "czekaj", tytul: pija.has(i) ? "Pijesz! 🍺" : "Uff 😮‍💨", tekst: pija.has(i) ? "Na zdrowie. Bezalkoholowe też się liczy." : "Tym razem ci się upiekło" }));
+      sc.gracze.forEach((g, i) => sc.widok(g.pid, { w: "czekaj", tytul: pija.has(i) ? "Chlejesz, kurwa! 🍺" : "Uff 😮‍💨", tekst: pija.has(i) ? "Na zdrowie. Bezalkoholowe też się liczy." : "Tym razem ci się, kurwa, upiekło" }));
       zegar = setTimeout(dalej, pauza * 1000);
     }
 

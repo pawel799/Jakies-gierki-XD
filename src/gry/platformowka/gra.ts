@@ -78,7 +78,7 @@ export const platformowka: OpisGry = {
           }
         } else {
           kroki(dt);
-          if (s.koniec) { plansza.textContent = "Poziom zaliczony!"; przerwa = 2.5; }
+          if (s.koniec) { plansza.textContent = "Zajebiście, poziom siadł!"; przerwa = 2.5; }
         }
         rysuj();
       },

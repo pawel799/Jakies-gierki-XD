@@ -7,7 +7,7 @@ const W = 320, H = 180; // jeden z czterech ekranów
 const DROGA = 2000, KAMERA = 1000, GLEBIA = 0.84, WIDAC = 110, ZA_AUTEM = 900;
 
 export const rajd: OpisGry = {
-  id: "rajd", nazwa: "Rajd Osiedlowy", ikona: "🏁", opis: "Cztery ekrany, trzy okrążenia, retro grafika. Pobocze boli.",
+  id: "rajd", nazwa: "Rajd Osiedlowy", ikona: "🏁", opis: "Cztery ekrany, trzy okrążenia, retro grafika. Pobocze napierdala.",
   start(sc) {
     const g = plotno(sc.ekran, W * 2, H * 2);
     const w = nowyWyscig(sc.gracze.length);
@@ -32,8 +32,8 @@ export const rajd: OpisGry = {
           g.fillText(`${x.awatar} ${x.imie}`, 6, 13);
           g.textAlign = "right"; g.fillStyle = "#fff";
           g.fillText(`${m[i]}. | ${Math.min(OKRAZENIA, a.okr + 1)}/${OKRAZENIA} | ${Math.round(a.v / VMAX * 180)} km/h`, W - 6, 13);
-          const napis = a.meta ? `META: ${a.meta}. miejsce` : odliczanie > 0.5 ? String(Math.ceil(odliczanie - 0.5)) : odliczanie > 0 ? "START!" : "";
-          if (napis) { g.textAlign = "center"; g.font = "bold 28px monospace"; g.fillStyle = "#000"; g.fillText(napis, W / 2 + 2, 72); g.fillStyle = "#fff"; g.fillText(napis, W / 2, 70); }
+          const napis = a.meta ? a.meta === 1 ? "1. MIEJSCE, KURWA!" : `META: ${a.meta}. miejsce` : odliczanie > 0.5 ? String(Math.ceil(odliczanie - 0.5)) : odliczanie > 0 ? "ZAPIERDALAJ!" : "";
+          if (napis) { g.textAlign = "center"; g.font = "bold 26px monospace"; g.fillStyle = "#000"; g.fillText(napis, W / 2 + 2, 72); g.fillStyle = "#fff"; g.fillText(napis, W / 2, 70); }
         }
         g.restore();
       }
