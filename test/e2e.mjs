@@ -133,16 +133,26 @@ const TESTY = {
     // Telefon może chwilę pokazywać poprzednią stronę, a stare „Dalej” gra ignoruje, więc klikamy do skutku.
     const strona = () => p.tv.evaluate(() => document.querySelector(".wyniki") ? "koniec" : `${document.querySelector(".dzial")?.textContent} ${document.querySelectorAll(".kartki figure").length}`);
     await p.tv.locator(".album").waitFor();
-    for (let k = 0; k < 16; k++) {
+    const glosowanie = p.tv.locator(".dzial", { hasText: "Który rysunek najlepszy" });
+    let klikniecia = 0;
+    for (; klikniecia < 40 && (await strona()) !== "koniec"; klikniecia++) {
+      const k = klikniecia;
       const przed = await strona();
       for (let proba = 0; proba < 40 && (await strona()) === przed; proba++) {
-        await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click({ timeout: 250 }).catch(() => {});
+        // W głosowaniu klikają wszyscy, którzy mają na co; autorzy obu rysunków tylko czekają.
+        if (await glosowanie.isVisible()) {
+          if (!proba) await zrzut(p.tv, "kalambury-glosy");
+          for (const t of p.tel) await t.getByRole("button", { name: /^1\. / }).click({ timeout: 250 }).catch(() => {});
+        } else await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click({ timeout: 250 }).catch(() => {});
         await spij(100);
       }
       assert.notEqual(await strona(), przed, `album stanął po ${k} kliknięciach`);
       if (k === 2) { await spij(300); await zrzut(p.tv, "kalambury"); }
     }
     await p.tv.locator(".wyniki").waitFor();
+    // Cztery historie, w każdej dwa głosy po 5 punktów, do tego 5 za udział dla każdego.
+    const suma = (await p.tv.locator(".wyniki span").allTextContents()).reduce((s, x) => s + Number(x.match(/\+(\d+)$/)[1]), 0);
+    assert.equal(suma, 4 * 5 + 4 * 2 * 5);
   },
 };
 

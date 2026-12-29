@@ -16,7 +16,7 @@ Kod Workera jest w `src/worker/`, ustawienia w `wrangler.jsonc`. Stawiasz go na 
 - [ ] Konto na Cloudflare i `npx wrangler login`
 - [ ] `npm run deploy`, adres `*.workers.dev` wpisz do README
 - [ ] Przeczytaj `src/worker/index.ts` i ogarnij, jak działa pokój, bo w sylwestra ty to naprawiasz
-- [x] Limit na zakładanie pokoi (`POST /api/nowy`), żeby nikt obcy nie nabił zużycia
+- [ ] Limit na zakładanie pokoi (`POST /api/nowy`), żeby nikt obcy nie nabił zużycia
 
 **Gotowe, gdy:** 4 telefony na danych komórkowych (nie na Wi-Fi) grają na telewizorze przez ten adres.
 **Skille:** `diagnose`, `tdd`. **Technologie:** Cloudflare Workers, Durable Objects, WebSocket, Wrangler.
@@ -61,9 +61,9 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 6. Głuchy telefon
 
-- [ ] **Najpierw to:** wymień hasła w `POMYSLY` w `src/gry/kalambury/gra.ts`. Obecne są wymyślone z głowy i słabe. Poszukaj **aktualnych polskich memów** (TikTok, X, Reddit, Facebook, ostatnie miesiące) i zrób z nich co najmniej 40 haseł
-- [ ] Hasło ma się dać narysować w 90 sekund, mieć kilka słów i być znane całej ekipie. Wulgaryzmy mile widziane
-- [ ] Głosowanie na najlepszy rysunek po każdej historii; teraz wszyscy dostają po 5 punktów
+- [x] **Najpierw to:** wymień hasła w `POMYSLY` w `src/gry/kalambury/hasla.ts`. Obecne są wymyślone z głowy i słabe. Poszukaj **aktualnych polskich memów** (TikTok, X, Reddit, Facebook, ostatnie miesiące) i zrób z nich co najmniej 40 haseł
+- [x] Hasło ma się dać narysować w 90 sekund, mieć kilka słów i być znane całej ekipie. Wulgaryzmy mile widziane
+- [x] Głosowanie na najlepszy rysunek: 5 punktów za udział i 5 za każdy głos
 
 **Skille:** `deep-research` i `agent-browser` do memów, `grilling` do ustalenia zasad głosowania, potem `tdd`. **Technologie:** Canvas 2D, Pointer Events.
 
