@@ -1,14 +1,17 @@
 // Telewizor: pokój, menu, start gier i wyniki.
+import "../stare.ts";
 import QRCode from "qrcode";
-import type { DoPada, DoTv, Gracz, Widok } from "../protokol.ts";
+import type { DoPada, DoTv, Gracz, Przycisk, Widok } from "../protokol.ts";
 import { KOLORY, sprawdz } from "../protokol.ts";
-import { h, polacz } from "../wspolne.ts";
+import { h, nieGasnij, polacz, przycisk } from "../wspolne.ts";
+import { odblokujDzwiek } from "../dzwiek.ts";
 import type { Gra } from "../gry/gra.ts";
 import { GRY } from "../gry/lista.ts";
+import { nastawZegar, tykaj } from "./sylwester.ts";
 
 const ekran = document.getElementById("ekran")!;
 const gracze: Gracz[] = [];
-const widoki = new Map<string, { w: Widok; do?: number }>();
+const widoki = new Map<string, { w: Widok; do?: number; guziki?: Map<Przycisk, string> }>();
 let wyslij: (m: unknown) => void = () => {};
 let qr = "";
 let adres = "";
@@ -26,11 +29,38 @@ function poslij(pid: string) {
   const widok = v.do && "sekundy" in v.w ? { ...v.w, sekundy: Math.max(1, Math.round((v.do - Date.now()) / 1000)) } : v.w;
   const m: DoPada = { t: "widok", widok, kolor: g.kolor, szef: pid === szef(), wGrze: !!gra };
   wyslij({ do: pid, m });
+  for (const [b, tekst] of v.guziki ?? []) wyslij({ do: pid, m: { t: "guzik", b, tekst } satisfies DoPada });
+}
+
+function guzik(pid: string, b: Przycisk, tekst: string) {
+  const v = widoki.get(pid);
+  if (!v || v.guziki?.get(b) === tekst) return;
+  (v.guziki ??= new Map()).set(b, tekst);
+  wyslij({ do: pid, m: { t: "guzik", b, tekst } satisfies DoPada });
 }
 
 function ustaw(pid: string, w: Widok) {
   widoki.set(pid, { w, do: "sekundy" in w && w.sekundy ? Date.now() + w.sekundy * 1000 : undefined });
   poslij(pid);
+}
+
+/** Dwa kliknięcia, bo punkty i skład przepadają. Telefony dostają znać, żeby nie wisiały w starym pokoju. */
+function nowyPokoj() {
+  let pewny = false;
+  const b = przycisk("🔄 Nowy pokój", "nowy", () => {
+    if (!pewny) {
+      pewny = true;
+      b.textContent = "Na pewno? Punkty przepadną";
+      setTimeout(() => { pewny = false; b.textContent = "🔄 Nowy pokój"; }, 3000);
+      return;
+    }
+    b.disabled = true;
+    for (const g of gracze) wyslij({ do: g.pid, m: { t: "nowyPokoj" } satisfies DoPada });
+    sessionStorage.removeItem("pokoj");
+    sessionStorage.removeItem("gracze");
+    setTimeout(() => location.reload(), 400); // chwila, żeby wiadomości wyszły
+  });
+  return b;
 }
 
 function menu() {
@@ -52,7 +82,7 @@ function menu() {
   }));
   const s = gracze.find((g) => g.pid === szef());
   ekran.replaceChildren(h("div", "menu",
-    h("header", "", h("div", "", h("h1", "", "Jakieś gierki XD"), h("p", "", s ? `${s.awatar} ${s.imie} wybiera grę na telefonie` : "Zeskanuj kod i wchodź")),
+    h("header", "", h("div", "", tykaj(h("h1", "odliczanie")), h("p", "", s ? `${s.awatar} ${s.imie} wybiera grę na telefonie` : "Zeskanuj kod i wchodź"), nowyPokoj()),
       h("div", "wejscie", h("div", "", h("small", "", lokalnie ? "Telefon nie otworzy localhost. Wejdź tu przez adres IP." : adres), h("strong", "kod", kod)), obraz)),
     tabela || null,
     h("section", "kafelki", ...kafelki),
@@ -79,6 +109,7 @@ function start(id: string) {
     ekran: pole,
     widok: (pid, w) => { if (gra === biezaca) ustaw(pid, w); },
     wszyscy: (w) => { if (gra === biezaca) for (const p of pids) ustaw(p, w); },
+    guzik: (pid, b, tekst) => { if (gra === biezaca) guzik(pid, b, tekst); },
     koniec: (punkty) => {
       if (gra !== biezaca) return;
       wyniki = { nazwa: opis.nazwa, punkty: new Map(pids.map((p, i) => [p, punkty[i] ?? 0])) };
@@ -94,14 +125,19 @@ function zamknij() {
   menu();
 }
 
+/** Zerwany telefon nie wyśle puszczenia, więc bez tego auto jechałoby samo. */
+function puscPrzyciski(pid: string) {
+  const i = gra?.sklad.indexOf(pid) ?? -1;
+  if (i >= 0) for (const b of ["lewo", "prawo", "a", "b", "c"] as const) gra!.g.wejscie(i, { t: "btn", b, wcisniety: false });
+}
+
 function odebrano(m: DoTv) {
   const g = gracze.find((x) => x.pid === m.pid);
   if (m.t === "wyszedl") {
     if (!g) return;
     g.online = false;
     if (!gra) return menu();
-    const i = gra.sklad.indexOf(g.pid);
-    if (i >= 0) for (const b of ["lewo", "prawo", "a", "b"] as const) gra.g.wejscie(i, { t: "btn", b, wcisniety: false });
+    puscPrzyciski(g.pid);
     for (const x of gracze) poslij(x.pid); // korona mogła przejść dalej
     return;
   }
@@ -116,7 +152,8 @@ function odebrano(m: DoTv) {
       else return wyslij({ do: m.pid, m: { t: "pelno" } satisfies DoPada });
     }
     if (!gra) return menu();
-    if (!widoki.has(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
+    puscPrzyciski(m.pid);
+    if (!gra.sklad.includes(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
     for (const x of gracze) poslij(x.pid);
     return;
   }
@@ -131,8 +168,8 @@ let poprzednio = performance.now();
 function petla(t: number) {
   const dt = Math.min(0.1, (t - poprzednio) / 1000);
   poprzednio = t;
+  requestAnimationFrame(petla); // najpierw, żeby błąd w jednej klatce nie zatrzymał gry na dobre
   gra?.g.klatka?.(dt);
-  requestAnimationFrame(petla);
 }
 
 function blad(tekst: string) {
@@ -143,11 +180,12 @@ function blad(tekst: string) {
 
 async function wejdz() {
   let p = JSON.parse(sessionStorage.getItem("pokoj") ?? "null") as { kod: string; klucz: string } | null;
-  if (p && !(await fetch(`/api/pokoj/${p.kod}`).then((r) => r.json()))?.otwarty) p = null;
+  if (p && (await fetch(`/api/pokoj/${p.kod}`).then((r) => { nastawZegar(r); return r.json(); }))?.otwarty === false) p = null;
   if (p) gracze.push(...(JSON.parse(sessionStorage.getItem("gracze") ?? "[]") as Gracz[]).map((g) => ({ ...g, online: false })));
   else {
     const r = await fetch("/api/nowy", { method: "POST" });
-    if (!r.ok) throw new Error("Nie udało się otworzyć pokoju.");
+    nastawZegar(r);
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.blad ?? "Nie udało się otworzyć pokoju.");
     p = (await r.json()) as { kod: string; klucz: string };
     sessionStorage.setItem("pokoj", JSON.stringify(p));
   }
@@ -159,6 +197,8 @@ async function wejdz() {
     stan: (ok) => { document.body.classList.toggle("zerwane", !ok); if (ok) for (const g of gracze) poslij(g.pid); },
     koniec: blad,
   });
+  nieGasnij();
+  odblokujDzwiek((ok) => document.body.classList.toggle("cicho", !ok));
   menu();
   requestAnimationFrame(petla);
 }

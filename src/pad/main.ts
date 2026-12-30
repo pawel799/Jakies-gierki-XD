@@ -1,7 +1,8 @@
 // Telefon: wejście do pokoju i ekrany, o które prosi telewizor.
-import type { DoPada, OdPada, Przycisk, Rysunek, Widok } from "../protokol.ts";
-import { AWATARY, TUSZE } from "../protokol.ts";
-import { h, namaluj, polacz, przycisk } from "../wspolne.ts";
+import "../stare.ts";
+import type { DoPada, OdPada, Przycisk, Widok } from "../protokol.ts";
+import { AWATARY } from "../protokol.ts";
+import { h, kartaDoGry, nieGasnij, polacz, przycisk } from "../wspolne.ts";
 
 const pad = document.getElementById("pad")!;
 const q = new URLSearchParams(location.search);
@@ -13,6 +14,12 @@ const ja = zapis ?? { pid: Array.from(crypto.getRandomValues(new Uint8Array(12))
 let wyslij: (m: OdPada) => void = () => {};
 let sprzataj: () => void = () => {};
 let pokazane = "";
+let zakryte = false; // karty w pokerze
+const trzymane = new Set<Przycisk>(); // guziki pada pod palcem
+let odpowiedz: Extract<OdPada, { id: string }> | null = null; // ostatnia odpowiedź na to, co jest teraz na ekranie
+
+/** Odpowiedź wysłana w martwe gniazdo przepada, więc pamiętamy ją do następnego widoku. */
+function odpowiedzNa(m: Extract<OdPada, { id: string }>) { odpowiedz = m; wyslij(m); }
 
 function pokaz(...e: HTMLElement[]) {
   sprzataj();
@@ -51,13 +58,22 @@ function formularz(info = "") {
 
 function dolacz(kod: string) {
   pokaz(h("div", "czekaj", h("h1", "", "Łączę…")));
-  const wejdz = () => wyslij({ t: "wchodze", imie: ja.imie, awatar: ja.awatar });
+  const wejdz = () => {
+    wyslij({ t: "wchodze", imie: ja.imie, awatar: ja.awatar });
+    for (const b of trzymane) wyslij({ t: "btn", b, wcisniety: true }); // telewizor po powrocie puszcza wszystko, a palec dalej trzyma gaz
+  };
   wyslij = polacz(`/api/pokoj/${kod}/ws?rola=pad&pid=${ja.pid}`, {
     stan: (ok) => document.body.classList.toggle("zerwane", !ok),
     koniec: (powod) => formularz(powod),
     wiadomosc: (m: DoPada) => {
       if (m.t === "tv") { document.body.classList.toggle("zerwane", !m.jest); if (m.jest) wejdz(); }
-      else if (m.t === "pelno") pokaz(h("div", "czekaj", h("h1", "", "Komplet"), h("p", "", "Gra już czterech graczy.")));
+      else if (m.t === "guzik") { const g = pad.querySelector(`.guzik.${m.b}`); if (g) g.textContent = m.tekst; }
+      else if (m.t === "nowyPokoj") {
+        q.delete("k");
+        history.replaceState(null, "", `?${q}`); // bez starego kodu, żeby telefon nie wrócił do pustego pokoju
+        sessionStorage.setItem("info", "Telewizor ma nowy pokój. Zeskanuj QR albo wpisz nowy kod.");
+        location.reload();
+      } else if (m.t === "pelno") pokaz(h("div", "czekaj", h("h1", "", "Komplet"), h("p", "", "Gra już czterech graczy.")));
       else widok(m);
     },
   });
@@ -65,13 +81,13 @@ function dolacz(kod: string) {
 
 function widok({ widok: w, kolor, szef, wGrze }: Extract<DoPada, { t: "widok" }>) {
   document.body.style.setProperty("--k", kolor);
-  // Ten sam widok drugi raz (np. po zerwaniu sieci) nie może skasować rysunku ani tekstu w trakcie.
+  // Ten sam widok drugi raz (np. po zerwaniu sieci) nie może zabrać guzika spod palca.
   const odcisk = JSON.stringify({ ...w, sekundy: 0, szef, wGrze });
-  if (odcisk === pokazane) return;
-  const { szef: _, ...stare } = pokazane ? JSON.parse(pokazane) : { szef: false };
-  const { szef: __, ...nowe } = JSON.parse(odcisk);
-  if (pokazane && (w.w === "rysuj" || w.w === "tekst" || w.w === "zgadnij") && JSON.stringify(stare) === JSON.stringify(nowe)) return;
+  // Telewizor pokazuje to samo drugi raz, czyli mógł nie dostać odpowiedzi. Powtórki sam ignoruje. Menu nie: wybór uruchomiłby grę ponownie.
+  const ponow = () => { if (odpowiedz && odpowiedz.id !== "menu") wyslij(odpowiedz); };
+  if (odcisk === pokazane) return ponow();
   pokazane = odcisk;
+  odpowiedz = null;
   const wyjscie = szef && wGrze ? domenu() : null;
   pokaz(h("div", `widok ${w.w}`, h("div", "pasek", h("span", "", `${ja.awatar} ${ja.imie}`), wyjscie)));
   RYSUJ[w.w](w as never, pad.firstElementChild as HTMLElement);
@@ -111,73 +127,78 @@ const RYSUJ: { [K in Widok["w"]]: (w: Extract<Widok, { w: K }>, e: HTMLElement) 
   wybor(w, e) {
     e.append(h("h1", "", w.tytul));
     if (w.sekundy) e.append(licznik(w.sekundy, () => {}));
-    e.append(h("div", "opcje", ...w.opcje.map((o) => przycisk(o.tekst, "opcja", () => { wyslij({ t: "wybor", id: w.id, opcja: o.id }); if (w.id !== "menu") wyslane(e); }))));
+    e.append(h("div", "opcje", ...w.opcje.map((o) => przycisk(o.tekst, "opcja", () => { odpowiedzNa({ t: "wybor", id: w.id, opcja: o.id }); if (w.id !== "menu") wyslane(e); }))));
   },
 
   pad(w, e) {
     const guzik = (b: Przycisk, tekst: string) => {
       const x = h("button", `guzik ${b}`, tekst);
       let on = false;
-      const ustaw = (d: boolean) => { if (d === on) return; on = d; x.classList.toggle("on", d); wyslij({ t: "btn", b, wcisniety: d }); if (d) navigator.vibrate?.(12); };
+      const ustaw = (d: boolean) => { if (d === on) return; on = d; if (d) trzymane.add(b); else trzymane.delete(b); x.classList.toggle("on", d); wyslij({ t: "btn", b, wcisniety: d }); if (d) navigator.vibrate?.(12); };
       x.onpointerdown = (ev) => { x.setPointerCapture(ev.pointerId); ustaw(true); };
       x.onpointerup = x.onpointercancel = x.onlostpointercapture = () => ustaw(false);
       x.oncontextmenu = (ev) => ev.preventDefault();
+      // Pad znika spod palca (np. zmiana szefa), a usunięty guzik nie zgłosi puszczenia.
+      const poprzednie = sprzataj;
+      sprzataj = () => { ustaw(false); poprzednie(); };
       return x;
     };
-    e.append(h("div", "stery", h("div", "strona", guzik("lewo", "◀"), guzik("prawo", "▶")), h("div", "strona", ...(w.b ? [guzik("b", w.b)] : []), guzik("a", w.a))));
+    e.append(h("div", "stery", h("div", "strona", guzik("lewo", "◀"), guzik("prawo", "▶")), h("div", "strona", ...(w.b || w.c ? [h("div", "male", ...(w.c ? [guzik("c", w.c)] : []), ...(w.b ? [guzik("b", w.b)] : []))] : []), guzik("a", w.a))));
   },
 
-  tekst(w, e) {
-    const pole = h("textarea") as HTMLTextAreaElement;
-    pole.maxLength = 120;
-    pole.setAttribute("aria-label", w.tytul);
-    const poslij = () => { wyslij({ t: "tekst", id: w.id, tekst: pole.value }); wyslane(e); };
-    e.append(h("h1", "", w.tytul), licznik(w.sekundy, poslij), pole, przycisk("Gotowe", "duzy", () => { if (pole.value.trim()) poslij(); else pole.focus(); }));
+  karta(w, e) {
+    // Siedzicie obok siebie, więc hasło widać tylko, gdy trzymasz palec na karcie.
+    const k = h("button", "tajna");
+    const pokazHaslo = (tak: boolean) => { k.classList.toggle("on", tak); k.replaceChildren(...(tak ? [h("small", "", w.dzial), h("b", "", w.haslo), h("span", "", w.tekst)] : [h("b", "", "🤫"), h("span", "", "Przytrzymaj i zasłoń ręką")])); };
+    k.onpointerdown = (ev) => { k.setPointerCapture(ev.pointerId); pokazHaslo(true); };
+    k.onpointerup = k.onpointercancel = k.onlostpointercapture = () => pokazHaslo(false);
+    k.oncontextmenu = (ev) => ev.preventDefault();
+    pokazHaslo(false);
+    e.append(h("h1", "", w.tytul), ...(w.sekundy ? [licznik(w.sekundy, () => {})] : []), k);
+    const drugi = w.drugi ? przycisk(w.drugi, "maly", () => odpowiedzNa({ t: "wybor", id: w.id, opcja: "drugi" })) : null;
+    if (w.guzik) { const b = przycisk(w.guzik, "duzy", () => { odpowiedzNa({ t: "wybor", id: w.id, opcja: "ok" }); b.disabled = true; b.textContent = "Poszło 👌"; drugi?.remove(); }); e.append(b); }
+    if (drugi) e.append(drugi);
   },
 
-  zgadnij(w, e) {
-    const c = h("canvas", "kartka mala") as HTMLCanvasElement;
-    c.width = c.height = 700;
-    namaluj(c.getContext("2d")!, 700, w.rysunek);
-    e.append(c);
-    RYSUJ.tekst({ ...w, w: "tekst" }, e);
-  },
-
-  rysuj(w, e) {
-    const c = h("canvas", "kartka") as HTMLCanvasElement;
-    c.width = c.height = 1000;
-    const g = c.getContext("2d")!;
-    const r: Rysunek = [];
-    let k = TUSZE[0];
-    let grubosc = 12;
-    const maluj = () => namaluj(g, 1000, r);
-    const punkt = (ev: PointerEvent) => { const b = c.getBoundingClientRect(); return [Math.round(((ev.clientX - b.left) / b.width) * 1000), Math.round(((ev.clientY - b.top) / b.height) * 1000)]; };
-    let palec = -1;
-    c.onpointerdown = (ev) => { if (palec >= 0) return; palec = ev.pointerId; c.setPointerCapture(palec); r.push({ k, g: grubosc, p: punkt(ev) }); maluj(); };
-    c.onpointermove = (ev) => {
-      if (ev.pointerId !== palec) return;
-      const p = r[r.length - 1].p;
-      const [x, y] = punkt(ev);
-      if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) < 4) return;
-      p.push(x, y);
-      maluj();
-    };
-    c.onpointerup = c.onpointercancel = (ev) => { if (ev.pointerId === palec) palec = -1; };
-    const kolory = TUSZE.map((t) => { const b = przycisk("", t === k ? "tusz wybrany" : "tusz", () => { k = t; kolory.forEach((x) => x.classList.toggle("wybrany", x === b)); }); b.style.background = t; b.ariaLabel = `Kolor ${t}`; return b; });
-    const gruby = przycisk("Cienko", "maly", () => { grubosc = grubosc === 12 ? 45 : 12; gruby.textContent = grubosc === 12 ? "Cienko" : "Grubo"; });
-    const poslij = () => { wyslij({ t: "rysunek", id: w.id, rysunek: r }); wyslane(e); };
+  poker(w, e) {
+    // Karty widać od razu, a stuknięcie je zakrywa. Telefon pamięta wybór do następnego stuknięcia.
+    const reka = h("button", "rekap");
+    const maluj = () => reka.replaceChildren(h("div", "", ...w.karty.map((k) => (zakryte ? h("div", "kg tyl") : kartaDoGry(k)))), h("small", "", zakryte ? "Stuknij, żeby odkryć" : `Masz: ${w.uklad}`));
+    reka.onclick = () => { zakryte = !zakryte; maluj(); };
     maluj();
-    e.append(h("h1", "", w.tytul), licznik(w.sekundy, poslij), c, h("div", "tusze", ...kolory),
-      h("div", "rzad", gruby, przycisk("Cofnij", "maly", () => { r.pop(); maluj(); }), przycisk("Gotowe", "duzy", poslij)));
+    const zrob = (opcja: string) => { odpowiedzNa({ t: "wybor", id: w.id, opcja }); akcje.replaceChildren(h("h1", "", "Poszło 👌")); };
+    const akcje = h("div", "akcje"), r = w.ruch;
+    if (r) {
+      const rzad = h("div", "rzad", przycisk("Pas", "maly pasuj", () => zrob("pas")), przycisk(!r.doplata ? "Czekam" : r.doplata === w.kasa ? `Wchodzę za wszystko (${r.doplata})` : `Sprawdzam ${r.doplata}`, "duzy", () => zrob("sprawdz")));
+      akcje.append(rzad);
+      if (r.podbic) {
+        let ile = r.min;
+        const suwak = h("input", "suwak") as HTMLInputElement;
+        Object.assign(suwak, { type: "range", min: "0", max: "100", value: "0" });
+        suwak.setAttribute("aria-label", "Ile postawić");
+        const b = przycisk("", "duzy podbij", () => zrob(`podbij:${ile}`));
+        const ustaw = (x: number, zSuwaka = false) => {
+          ile = Math.max(r.min, Math.min(r.max, x >= r.max ? r.max : Math.round(x / 10) * 10));
+          b.textContent = ile === w.kasa + w.wstawil ? `Wszystko! (${ile})` : `${r.stawka ? "Podbijam do" : "Stawiam"} ${ile}`;
+          if (!zSuwaka) suwak.value = String(r.max > r.min ? Math.round((ile - r.min) / (r.max - r.min) * 100) : 100);
+        };
+        suwak.oninput = () => ustaw(r.min + (r.max - r.min) * (Number(suwak.value) / 100) ** 1.6, true); // na początku drobniej
+        const poSprawdzeniu = w.pula + r.doplata;
+        akcje.append(h("div", "rzad", ...([["Min", r.min], ["½ puli", r.stawka + poSprawdzeniu / 2], ["Pula", r.stawka + poSprawdzeniu], ["Maks", r.max]] as const).map(([t, x]) => przycisk(t, "maly", () => ustaw(x)))), suwak, b);
+        ustaw(r.min);
+      }
+      navigator.vibrate?.([60, 40, 60]);
+    }
+    const sciaga = h("details", "sciaga", h("summary", "", "Co bije co?"), h("ol", "", ...["Poker: pięć po kolei w jednym kolorze", "Kareta: cztery takie same", "Full: trójka i para", "Kolor: pięć w jednym kolorze", "Strit: pięć po kolei", "Trójka", "Dwie pary", "Para", "Wysoka karta"].map((x) => h("li", "", x))),
+      h("p", "", "Składasz najlepszą piątkę ze swoich dwóch kart i pięciu ze stołu. Pas: odpuszczasz rozdanie. Sprawdzam: dorównujesz stawce. Podbijam: inni muszą dorównać albo spasować."));
+    e.append(h("div", "stanp", h("b", "", `💰 ${w.kasa}`), h("span", "", `Pula ${w.pula}`), ...(w.wstawil ? [h("span", "", `Twoje 🪙 ${w.wstawil}`)] : []), ...(w.sekundy ? [licznik(w.sekundy, () => {})] : [])),
+      reka, w.wspolne.length ? h("div", "stolp", ...w.wspolne.map((k) => kartaDoGry(k))) : "", h("h1", "", w.info), akcje, sciaga);
   },
 };
 
-// Ekran telefonu nie gaśnie w trakcie gry (tam, gdzie przeglądarka to umie i strona idzie po https).
-const nieGasnij = () => { navigator.wakeLock?.request("screen").catch(() => {}); };
-document.addEventListener("visibilitychange", () => { if (!document.hidden) nieGasnij(); });
-document.addEventListener("pointerdown", nieGasnij, { once: true });
+nieGasnij();
 
 const k = (q.get("k") ?? "").toUpperCase();
 if (zapis?.imie && /^[A-Z]{4}$/.test(k) && sessionStorage.getItem("w") === k) dolacz(k);
-else formularz();
+else { formularz(sessionStorage.getItem("info") ?? ""); sessionStorage.removeItem("info"); }
 window.addEventListener("pagehide", () => { const x = new URLSearchParams(location.search).get("k"); if (x) sessionStorage.setItem("w", x); });
