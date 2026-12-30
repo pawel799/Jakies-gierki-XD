@@ -168,6 +168,7 @@ const TESTY = {
 
   async pytania() {
     const p = await pokoj("pytania");
+    await p.tv.route("https://www.tiktok.com/**", (r) => r.abort()); // prawdziwy film trwa do minuty, a tu sprawdzamy, że bez niego gra idzie dalej
     await graj(p.tel, "Prawda albo flaszka");
     for (let r = 1; r <= 6; r++) {
       await p.tv.locator(".dzial", { hasText: `${r}/16` }).waitFor({ timeout: 15000 });

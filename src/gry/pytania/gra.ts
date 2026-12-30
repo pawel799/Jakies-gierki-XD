@@ -38,7 +38,7 @@ function nowaPartia(): Pytanie[] {
 }
 
 const NIEOBECNY = 12; // sekundy
-const FILM = { start: 8, max: 30, poKoncu: 2 }; // sekundy: na rozruch, na cały film i po jego końcu
+const FILM = { start: 8, max: 60, poKoncu: 2 }; // sekundy: na rozruch, na cały film i po jego końcu
 
 export const pytania: OpisGry = {
   id: "pytania", nazwa: "Prawda albo flaszka", ikona: "🍻", opis: "Ostre pytania, zagadki na refleks i cytaty. Nie odpowiadasz, to chlejesz.",
@@ -128,7 +128,11 @@ export const pytania: OpisGry = {
             if (e.source !== f.contentWindow) return;
             if (e.data?.type === "onPlayerError") { f.remove(); return dalejZa(5); } // usunięty albo TikTok odmówił
             if (e.data?.type !== "onStateChange") return;
-            if (e.data.value === 1 && !ruszyl) { ruszyl = true; dalejZa(FILM.max); }
+            if (e.data.value === 1 && !ruszyl) {
+              ruszyl = true;
+              dalejZa(FILM.max);
+              f.contentWindow?.postMessage({ type: "unMute", "x-tiktok-player": true }, "https://www.tiktok.com"); // odtwarzacz startuje wyciszony
+            }
             if (e.data.value === 0 && ruszyl) dalejZa(FILM.poKoncu);
           };
           addEventListener("message", sluchajFilmu);
