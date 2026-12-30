@@ -3,7 +3,7 @@ import "../stare.ts";
 import QRCode from "qrcode";
 import type { DoPada, DoTv, Gracz, Przycisk, Widok } from "../protokol.ts";
 import { KOLORY, sprawdz } from "../protokol.ts";
-import { h, nieGasnij, polacz } from "../wspolne.ts";
+import { h, nieGasnij, polacz, przycisk } from "../wspolne.ts";
 import { odblokujDzwiek } from "../dzwiek.ts";
 import type { Gra } from "../gry/gra.ts";
 import { GRY } from "../gry/lista.ts";
@@ -43,6 +43,25 @@ function ustaw(pid: string, w: Widok) {
   poslij(pid);
 }
 
+/** Dwa kliknięcia, bo punkty i skład przepadają. Telefony dostają znać, żeby nie wisiały w starym pokoju. */
+function nowyPokoj() {
+  let pewny = false;
+  const b = przycisk("🔄 Nowy pokój", "nowy", () => {
+    if (!pewny) {
+      pewny = true;
+      b.textContent = "Na pewno? Punkty przepadną";
+      setTimeout(() => { pewny = false; b.textContent = "🔄 Nowy pokój"; }, 3000);
+      return;
+    }
+    b.disabled = true;
+    for (const g of gracze) wyslij({ do: g.pid, m: { t: "nowyPokoj" } satisfies DoPada });
+    sessionStorage.removeItem("pokoj");
+    sessionStorage.removeItem("gracze");
+    setTimeout(() => location.reload(), 400); // chwila, żeby wiadomości wyszły
+  });
+  return b;
+}
+
 function menu() {
   sessionStorage.setItem("gracze", JSON.stringify(gracze)); // odświeżenie telewizora nie kasuje składu ani punktów
   const kafelki = GRY.map((g, i) => h("article", "kafelek", h("span", "nr", String(i + 1)), h("div", "ikona", g.ikona), h("h2", "", g.nazwa), h("p", "", g.opis)));
@@ -62,7 +81,7 @@ function menu() {
   }));
   const s = gracze.find((g) => g.pid === szef());
   ekran.replaceChildren(h("div", "menu",
-    h("header", "", h("div", "", h("h1", "", "Jakieś gierki XD"), h("p", "", s ? `${s.awatar} ${s.imie} wybiera grę na telefonie` : "Zeskanuj kod i wchodź")),
+    h("header", "", h("div", "", h("h1", "", "Jakieś gierki XD"), h("p", "", s ? `${s.awatar} ${s.imie} wybiera grę na telefonie` : "Zeskanuj kod i wchodź"), nowyPokoj()),
       h("div", "wejscie", h("div", "", h("small", "", lokalnie ? "Telefon nie otworzy localhost. Wejdź tu przez adres IP." : adres), h("strong", "kod", kod)), obraz)),
     tabela || null,
     h("section", "kafelki", ...kafelki),

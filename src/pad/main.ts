@@ -68,7 +68,12 @@ function dolacz(kod: string) {
     wiadomosc: (m: DoPada) => {
       if (m.t === "tv") { document.body.classList.toggle("zerwane", !m.jest); if (m.jest) wejdz(); }
       else if (m.t === "guzik") { const g = pad.querySelector(`.guzik.${m.b}`); if (g) g.textContent = m.tekst; }
-      else if (m.t === "pelno") pokaz(h("div", "czekaj", h("h1", "", "Komplet"), h("p", "", "Gra już czterech graczy.")));
+      else if (m.t === "nowyPokoj") {
+        q.delete("k");
+        history.replaceState(null, "", `?${q}`); // bez starego kodu, żeby telefon nie wrócił do pustego pokoju
+        sessionStorage.setItem("info", "Telewizor ma nowy pokój. Zeskanuj QR albo wpisz nowy kod.");
+        location.reload();
+      } else if (m.t === "pelno") pokaz(h("div", "czekaj", h("h1", "", "Komplet"), h("p", "", "Gra już czterech graczy.")));
       else widok(m);
     },
   });
@@ -195,5 +200,5 @@ nieGasnij();
 
 const k = (q.get("k") ?? "").toUpperCase();
 if (zapis?.imie && /^[A-Z]{4}$/.test(k) && sessionStorage.getItem("w") === k) dolacz(k);
-else formularz();
+else { formularz(sessionStorage.getItem("info") ?? ""); sessionStorage.removeItem("info"); }
 window.addEventListener("pagehide", () => { const x = new URLSearchParams(location.search).get("k"); if (x) sessionStorage.setItem("w", x); });

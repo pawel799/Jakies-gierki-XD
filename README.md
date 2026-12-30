@@ -21,7 +21,7 @@ npm run dev
 
 Na telewizorze otwórz `http://IP-KOMPUTERA:8787` (nie `localhost`, bo telefon go nie otworzy; IP pokaże `ipconfig`). Telefony w tym samym Wi-Fi skanują kod QR albo wchodzą na `/pad` i wpisują 4 litery.
 
-Pierwszy gracz wybiera grę na swoim telefonie i ma przycisk „↩ Menu”. Do testów w pojedynkę otwórz kilka kart: `/pad?k=KOD&gracz=1`, `/pad?k=KOD&gracz=2`.
+Pierwszy gracz wybiera grę na swoim telefonie i ma przycisk „↩ Menu”. Odświeżenie telewizora zostawia ten sam pokój i punkty; świeży kod daje „Nowy pokój” w menu. Do testów w pojedynkę otwórz kilka kart: `/pad?k=KOD&gracz=1`, `/pad?k=KOD&gracz=2`.
 
 | Polecenie | Co robi |
 |---|---|

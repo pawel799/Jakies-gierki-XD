@@ -24,7 +24,8 @@ export type DoPada =
   | { t: "tv"; jest: boolean }
   | { t: "widok"; widok: Widok; kolor: string; szef: boolean; wGrze: boolean }
   | { t: "guzik"; b: Przycisk; tekst: string } // zmiana napisu bez przerysowania pada, żeby nie zabrać guzika spod palca
-  | { t: "pelno" };
+  | { t: "pelno" }
+  | { t: "nowyPokoj" }; // telewizor przeniósł się do innego pokoju, trzeba wejść od nowa
 
 export type DoTv = { t: "pad"; pid: string; m: OdPada } | { t: "wyszedl"; pid: string };
 
