@@ -26,10 +26,10 @@ Kod Workera jest w `src/worker/`, ustawienia w `wrangler.jsonc`. Stawiasz go na 
 W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu jeszcze **nie było** i żaden mem nie ma podpiętego TikToka.
 
 - [ ] Research po polsku: TikTok, Facebook, Reddit, X
-- [ ] Talia do co najmniej 150 pytań: dla par, ostre, przeszłość, alkohol i używki, zagadki na refleks, przerywniki
+- [x] Talia do co najmniej 150 pytań: dla par, ostre, przeszłość, alkohol i używki, zagadki na refleks, przerywniki
 - [ ] Teksty i żarty bierz z aktualnych polskich memów, nie z głowy. Przy okazji zbieraj hasła do punktu 6
-- [ ] Pisz normalnie, po polsku, z wulgaryzmami, tak jak w obecnej talii. Grzeczne pytania wypad
-- [ ] Co najmniej 20 rund „co to za mem”, tylko polskie, z TikTokiem na rozwiązanie. Do `mem(…)` na końcu dopisujesz numer z linku `/video/123…`
+- [x] Pisz normalnie, po polsku, z wulgaryzmami, tak jak w obecnej talii. Grzeczne pytania wypad
+- [x] Co najmniej 20 rund „co to za mem”, tylko polskie, z TikTokiem na rozwiązanie. Do `mem(…)` na końcu dopisujesz numer z linku `/video/123…`
 - [ ] Obejrzyj każdy film w grze na telewizorze: czy się odtwarza, czy ma dźwięk, czy nie został usunięty
 
 **Gotowe, gdy:** dwie partie z rzędu prawie bez powtórek i każdy TikTok się odpala.
@@ -45,25 +45,25 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 4. Rajd
 
-- [ ] Dostrój prędkość, zakręty i pobocze w `src/gry/rajd/sim.ts`, żeby dało się jechać po kilku piwach
-- [ ] Druga trasa (tablica `PLAN`) i wybór przed startem
-- [ ] Dźwięk silnika i stłuczki
+- [x] Dostrój prędkość, zakręty i pobocze w `src/gry/rajd/sim.ts`, żeby dało się jechać po kilku piwach
+- [x] Druga trasa (tablica `TRASY`) i wybór przed startem
+- [x] Dźwięk silnika i stłuczki
 
 **Skille:** `tdd`, `visual-lab`, `frame-review`. **Technologie:** Canvas 2D, Web Audio.
 
 ## 5. Sylwester Bros
 
-- [ ] Dwa nowe poziomy z klocków w `src/gry/platformowka/poziomy.ts` (test sam sprawdzi, czy da się je przejść)
-- [ ] Jeden nowy wróg albo power-up
-- [ ] Dźwięki skoku i monety
+- [x] Dwa nowe poziomy z klocków w `src/gry/platformowka/poziomy.ts` (test sam sprawdzi, czy da się je przejść)
+- [x] Jeden nowy wróg albo power-up
+- [x] Dźwięki skoku i monety
 
 **Skille:** `tdd`, `visual-lab`. **Technologie:** Canvas 2D, Web Audio.
 
 ## 6. Głuchy telefon
 
-- [ ] **Najpierw to:** wymień hasła w `POMYSLY` w `src/gry/kalambury/gra.ts`. Obecne są wymyślone z głowy i słabe. Poszukaj **aktualnych polskich memów** (TikTok, X, Reddit, Facebook, ostatnie miesiące) i zrób z nich co najmniej 40 haseł
-- [ ] Hasło ma się dać narysować w 90 sekund, mieć kilka słów i być znane całej ekipie. Wulgaryzmy mile widziane
-- [ ] Głosowanie na najlepszy rysunek po każdej historii; teraz wszyscy dostają po 5 punktów
+- [x] **Najpierw to:** wymień hasła w `POMYSLY` w `src/gry/kalambury/hasla.ts`. Obecne są wymyślone z głowy i słabe. Poszukaj **aktualnych polskich memów** (TikTok, X, Reddit, Facebook, ostatnie miesiące) i zrób z nich co najmniej 40 haseł
+- [x] Hasło ma się dać narysować w 90 sekund, mieć kilka słów i być znane całej ekipie. Wulgaryzmy mile widziane
+- [x] Głosowanie na najlepszy rysunek: 5 punktów za udział i 5 za każdy głos
 
 **Skille:** `deep-research` i `agent-browser` do memów, `grilling` do ustalenia zasad głosowania, potem `tdd`. **Technologie:** Canvas 2D, Pointer Events.
 

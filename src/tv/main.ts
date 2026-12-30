@@ -1,8 +1,10 @@
 // Telewizor: pokój, menu, start gier i wyniki.
+import "../stare.ts";
 import QRCode from "qrcode";
 import type { DoPada, DoTv, Gracz, Widok } from "../protokol.ts";
 import { KOLORY, sprawdz } from "../protokol.ts";
-import { h, polacz } from "../wspolne.ts";
+import { h, nieGasnij, polacz } from "../wspolne.ts";
+import { odblokujDzwiek } from "../dzwiek.ts";
 import type { Gra } from "../gry/gra.ts";
 import { GRY } from "../gry/lista.ts";
 
@@ -94,14 +96,19 @@ function zamknij() {
   menu();
 }
 
+/** Zerwany telefon nie wyśle puszczenia, więc bez tego auto jechałoby samo. */
+function puscPrzyciski(pid: string) {
+  const i = gra?.sklad.indexOf(pid) ?? -1;
+  if (i >= 0) for (const b of ["lewo", "prawo", "a", "b"] as const) gra!.g.wejscie(i, { t: "btn", b, wcisniety: false });
+}
+
 function odebrano(m: DoTv) {
   const g = gracze.find((x) => x.pid === m.pid);
   if (m.t === "wyszedl") {
     if (!g) return;
     g.online = false;
     if (!gra) return menu();
-    const i = gra.sklad.indexOf(g.pid);
-    if (i >= 0) for (const b of ["lewo", "prawo", "a", "b"] as const) gra.g.wejscie(i, { t: "btn", b, wcisniety: false });
+    puscPrzyciski(g.pid);
     for (const x of gracze) poslij(x.pid); // korona mogła przejść dalej
     return;
   }
@@ -116,7 +123,8 @@ function odebrano(m: DoTv) {
       else return wyslij({ do: m.pid, m: { t: "pelno" } satisfies DoPada });
     }
     if (!gra) return menu();
-    if (!widoki.has(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
+    puscPrzyciski(m.pid);
+    if (!gra.sklad.includes(m.pid)) widoki.set(m.pid, { w: { w: "czekaj", tytul: "Trwa gra", tekst: "Wskakujesz w następnej" } });
     for (const x of gracze) poslij(x.pid);
     return;
   }
@@ -131,8 +139,8 @@ let poprzednio = performance.now();
 function petla(t: number) {
   const dt = Math.min(0.1, (t - poprzednio) / 1000);
   poprzednio = t;
+  requestAnimationFrame(petla); // najpierw, żeby błąd w jednej klatce nie zatrzymał gry na dobre
   gra?.g.klatka?.(dt);
-  requestAnimationFrame(petla);
 }
 
 function blad(tekst: string) {
@@ -143,11 +151,11 @@ function blad(tekst: string) {
 
 async function wejdz() {
   let p = JSON.parse(sessionStorage.getItem("pokoj") ?? "null") as { kod: string; klucz: string } | null;
-  if (p && !(await fetch(`/api/pokoj/${p.kod}`).then((r) => r.json()))?.otwarty) p = null;
+  if (p && (await fetch(`/api/pokoj/${p.kod}`).then((r) => r.json()))?.otwarty === false) p = null;
   if (p) gracze.push(...(JSON.parse(sessionStorage.getItem("gracze") ?? "[]") as Gracz[]).map((g) => ({ ...g, online: false })));
   else {
     const r = await fetch("/api/nowy", { method: "POST" });
-    if (!r.ok) throw new Error("Nie udało się otworzyć pokoju.");
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.blad ?? "Nie udało się otworzyć pokoju.");
     p = (await r.json()) as { kod: string; klucz: string };
     sessionStorage.setItem("pokoj", JSON.stringify(p));
   }
@@ -159,6 +167,8 @@ async function wejdz() {
     stan: (ok) => { document.body.classList.toggle("zerwane", !ok); if (ok) for (const g of gracze) poslij(g.pid); },
     koniec: blad,
   });
+  nieGasnij();
+  odblokujDzwiek((ok) => document.body.classList.toggle("cicho", !ok));
   menu();
   requestAnimationFrame(petla);
 }

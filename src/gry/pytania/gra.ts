@@ -4,26 +4,55 @@ import type { Pytanie } from "./talia.ts";
 import { TALIA } from "./talia.ts";
 
 const RUND = 16;
-const PROPORCJE = { osoba: 8, kto: 3, quiz: 5 } as const;
+const PROPORCJE = { osoba: 8, kto: 3, refleks: 2, mem: 3 };
+type Rodzaj = keyof typeof PROPORCJE;
+const rodzaj = (p: Pytanie): Rodzaj => (p.typ !== "quiz" ? p.typ : p.dzial === "Refleks" ? "refleks" : "mem");
 
-/** Miks na jedną partię: typy przeplatane, bez powtórek. */
-export function losujPartie(talia: Pytanie[] = TALIA): Pytanie[] {
-  const p = (Object.keys(PROPORCJE) as (keyof typeof PROPORCJE)[]).flatMap((typ) => tasuj(talia.filter((q) => q.typ === typ)).slice(0, PROPORCJE[typ]));
+/** Miks na jedną partię: typy przeplatane, bez powtórek. Najpierw idzie to, czego jeszcze nie było. */
+export function losujPartie(talia: Pytanie[] = TALIA, byly: ReadonlySet<string> = new Set()): Pytanie[] {
+  const p = (Object.keys(PROPORCJE) as Rodzaj[]).flatMap((r) => {
+    const t = tasuj(talia.filter((q) => rodzaj(q) === r));
+    return [...t.filter((q) => !byly.has(q.tresc)), ...t.filter((q) => byly.has(q.tresc))].slice(0, PROPORCJE[r]);
+  });
   return tasuj(p).slice(0, RUND);
 }
+
+/** Co pamiętać po partii. Gdy któryś rodzaj się skończył, jego historia leci od nowa. */
+export function zapamietaj(partia: Pytanie[], byly: ReadonlySet<string>, talia: Pytanie[] = TALIA): Set<string> {
+  const nowe = new Set([...byly, ...partia.map((p) => p.tresc)]);
+  for (const r of Object.keys(PROPORCJE) as Rodzaj[]) {
+    const t = talia.filter((q) => rodzaj(q) === r);
+    if (t.every((q) => nowe.has(q.tresc))) for (const q of t) if (!partia.includes(q)) nowe.delete(q.tresc);
+  }
+  return nowe;
+}
+
+const PAMIEC = "pytania-byly";
+/** Partia z pamięcią w przeglądarce telewizora. */
+function nowaPartia(): Pytanie[] {
+  let byly = new Set<string>();
+  try { byly = new Set(JSON.parse(localStorage.getItem(PAMIEC) ?? "[]")); } catch { /* uszkodzony zapis: gramy od zera */ }
+  const partia = losujPartie(TALIA, byly);
+  try { localStorage.setItem(PAMIEC, JSON.stringify([...zapamietaj(partia, byly)])); } catch { /* brak miejsca albo tryb prywatny */ }
+  return partia;
+}
+
+const NIEOBECNY = 12; // sekundy
+const FILM = { start: 8, max: 60, poKoncu: 2 }; // sekundy: na rozruch, na cały film i po jego końcu
 
 export const pytania: OpisGry = {
   id: "pytania", nazwa: "Prawda albo flaszka", ikona: "🍻", opis: "Ostre pytania, zagadki na refleks i cytaty. Nie odpowiadasz, to chlejesz.",
   start(sc) {
     const n = sc.gracze.length;
-    const partia = losujPartie();
+    const partia = nowaPartia();
     const punkty = sc.gracze.map(() => 0);
     const lyki = sc.gracze.map(() => 0);
     const kolejka = tasuj(sc.gracze.map((_, i) => i));
     const odp = new Map<number, string>();
-    let nr = -1, osoba = 0, pytanychOsob = 0, poprawna = "", otwarte = false;
+    let nr = -1, osoba = 0, pytanychOsob = 0, poprawna = "", otwarte = false, nieMa = 0;
     let zegar: ReturnType<typeof setTimeout> | undefined;
     let tyka: ReturnType<typeof setInterval> | undefined;
+    let sluchajFilmu: ((e: MessageEvent) => void) | undefined;
 
     const imie = (i: number) => `${sc.gracze[i].awatar} ${sc.gracze[i].imie}`;
     const stan = () => h("footer", "stan", ...sc.gracze.map((g, i) => { const e = h("span", "", `${imie(i)}  ${punkty[i]} pkt · 🍺 ${lyki[i]}`); e.style.setProperty("--k", g.kolor); return e; }));
@@ -34,7 +63,8 @@ export const pytania: OpisGry = {
       zegar = setTimeout(koniec, s * 1000);
       return e;
     };
-    const stopZegar = () => { clearTimeout(zegar); clearInterval(tyka); };
+    const stopZegar = () => { clearTimeout(zegar); clearInterval(tyka); if (sluchajFilmu) removeEventListener("message", sluchajFilmu); sluchajFilmu = undefined; };
+    const dalejZa = (s: number) => { clearTimeout(zegar); zegar = setTimeout(dalej, s * 1000); };
 
     function dalej() {
       stopZegar();
@@ -44,7 +74,8 @@ export const pytania: OpisGry = {
       const p = partia[nr], id = `p${nr}`;
       const glowa = h("div", "dzial", `${p.dzial} · ${nr + 1}/${partia.length}`);
       if (p.typ === "osoba") {
-        osoba = kolejka[pytanychOsob++ % n];
+        do osoba = kolejka[pytanychOsob++ % n]; while (!sc.gracze[osoba].online && sc.gracze.some((g) => g.online));
+        nieMa = 0;
         const kto = h("div", "kto", imie(osoba));
         kto.style.color = sc.gracze[osoba].kolor;
         pokaz("", glowa, kto, h("h1", "", p.tresc), h("p", "", "Gadasz na głos jak na spowiedzi albo pasujesz i pijesz"), czas(90, () => rozlicz()));
@@ -90,13 +121,27 @@ export const pytania: OpisGry = {
           f.allow = "autoplay; fullscreen";
           f.className = "tiktok";
           film = f;
-          pauza = 20;
+          // Film, który nie ruszy (usunięty, bez sieci, limit TikToka), nie może zatrzymać gry. Odtwarzacz zgłasza stan: 1 gra, 0 koniec.
+          pauza = FILM.start;
+          let ruszyl = false;
+          sluchajFilmu = (e) => {
+            if (e.source !== f.contentWindow) return;
+            if (e.data?.type === "onPlayerError") { f.remove(); return dalejZa(5); } // usunięty albo TikTok odmówił
+            if (e.data?.type !== "onStateChange") return;
+            if (e.data.value === 1 && !ruszyl) {
+              ruszyl = true;
+              dalejZa(FILM.max);
+              f.contentWindow?.postMessage({ type: "unMute", "x-tiktok-player": true }, "https://www.tiktok.com"); // odtwarzacz startuje wyciszony
+            }
+            if (e.data.value === 0 && ruszyl) dalejZa(FILM.poKoncu);
+          };
+          addEventListener("message", sluchajFilmu);
         }
       }
       for (const i of pija) lyki[i]++;
-      pokaz("rozwiazanie", h("h1", "", naglowek), h("p", "", opis), film, pija.size ? h("div", "pije", `🍺 ${[...pija].map(imie).join(", ")}`) : null);
+      pokaz(film ? "rozwiazanie zfilmem" : "rozwiazanie", h("h1", "", naglowek), h("p", "", opis), film, pija.size ? h("div", "pije", `🍺 ${[...pija].map(imie).join(", ")}`) : null);
       sc.gracze.forEach((g, i) => sc.widok(g.pid, { w: "czekaj", tytul: pija.has(i) ? "Chlejesz, kurwa! 🍺" : "Uff 😮‍💨", tekst: pija.has(i) ? "Na zdrowie. Bezalkoholowe też się liczy." : "Tym razem ci się, kurwa, upiekło" }));
-      zegar = setTimeout(dalej, pauza * 1000);
+      dalejZa(pauza);
     }
 
     dalej();
@@ -108,6 +153,10 @@ export const pytania: OpisGry = {
         odp.set(i, m.opcja);
         const wszyscyOdpowiedzieli = sc.gracze.every((g, j) => !g.online || odp.has(j));
         if (p.typ === "osoba" || (p.typ === "quiz" && m.opcja === "0") || wszyscyOdpowiedzieli) rozlicz();
+      },
+      klatka(dt) {
+        // Pytany zniknął i nie wraca: nie czekamy na niego półtorej minuty.
+        if (otwarte && partia[nr].typ === "osoba" && !sc.gracze[osoba].online) { if ((nieMa += dt) > NIEOBECNY) rozlicz(); } else nieMa = 0;
       },
       stop: stopZegar,
     };
