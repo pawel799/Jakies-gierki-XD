@@ -183,6 +183,24 @@ const TESTY = {
     await doMenu(p);
   },
 
+  async nowy() {
+    const { tv, tel, kod } = await pokoj("nowy");
+    await tv.getByRole("button", { name: "Nowy pokój" }).click();
+    assert.equal(await tv.locator(".kod").textContent(), kod); // pierwsze kliknięcie tylko pyta
+    await tv.getByRole("button", { name: "Na pewno?" }).click();
+    await tv.waitForFunction((stary) => { const k = document.querySelector(".kod")?.textContent; return k && k !== stary; }, kod);
+    assert.equal(await tv.locator(".gracz.pusty").count(), 4);
+    await zrzut(tv, "menu-puste");
+    const nowyKod = await tv.locator(".kod").textContent();
+    for (const t of tel) await t.locator(".info", { hasText: "nowy pokój" }).waitFor();
+    await tel[0].getByLabel("Kod pokoju").fill(nowyKod);
+    await tel[0].getByRole("button", { name: "Wchodzę" }).click(); // imię telefon pamięta
+    await tv.locator(".gracz b", { hasText: "Pawel" }).waitFor();
+    // Zwykłe odświeżenie dalej trzyma ten sam pokój.
+    await tv.reload();
+    await tv.locator(".kod", { hasText: nowyKod }).waitFor();
+  },
+
   async impostor() {
     const p = await pokoj("impostor");
     await graj(p.tel, "Impostor");
