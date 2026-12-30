@@ -65,21 +65,20 @@ const TESTY = {
     await tel.goto(`${URL_}/pad?k=${kod}`);
     await tel.getByLabel("Imię").fill("Olaf");
     await tel.getByRole("button", { name: "Wchodzę" }).click();
-    await tel.getByRole("button", { name: "Głuchy telefon" }).waitFor();
+    await tel.getByRole("button", { name: "Rajd Osiedlowy" }).waitFor();
     martwe = 1;
     await tel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     for (let i = 0; i < 80 && polaczen < 2; i++) await spij(100);
     assert.equal(polaczen, 2, "telefon nie połączył się ponownie");
     await spij(500);
-    await tel.getByRole("button", { name: "Głuchy telefon" }).click();
-    await tel.locator("textarea").waitFor({ timeout: 5000 });
-    assert.equal(await tv.locator(".odpowiedzi span").count(), 1); // ten sam gracz, a nie drugi
+    await tel.getByRole("button", { name: "Rajd Osiedlowy" }).click();
+    await tel.getByRole("button", { name: "Zakopianka" }).waitFor({ timeout: 5000 });
+    assert.equal(await tv.locator(".trasy article").count(), 4);
     // Odpowiedź wysłana w martwe gniazdo nie może przepaść.
     martwe = 2;
-    await tel.locator("textarea").fill("Haslo z windy");
-    await tel.getByRole("button", { name: "Gotowe" }).click();
+    await tel.getByRole("button", { name: "Zakopianka" }).click();
     await tel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await tel.locator(".widok.rysuj h1", { hasText: "Haslo z windy" }).waitFor({ timeout: 10000 });
+    await tel.locator(".guzik.a").waitFor({ timeout: 10000 });
   },
 
   // Sieć mrugnęła, a palec dalej trzyma gaz: telewizor po powrocie puszcza guziki, więc telefon musi je zgłosić jeszcze raz.
@@ -158,7 +157,7 @@ const TESTY = {
     await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Zakopianka" }).click()));
     await p.tel[3].locator(".guzik.a").waitFor();
     for (const t of p.tel) { await t.locator(".guzik.a").evaluate((e) => { e.setPointerCapture = () => {}; }); await trzymaj(t, "a", "pointerdown"); }
-    await spij(7000);
+    await spij(6500);
     await zrzut(p.tv, "rajd");
     // Gracz znika w trakcie i wraca: dostaje z powrotem swój pad.
     await p.tel[2].reload();
@@ -184,65 +183,90 @@ const TESTY = {
     await doMenu(p);
   },
 
-  async kalambury() {
-    const p = await pokoj("kalambury");
-    await graj(p.tel, "Głuchy telefon");
-    const rysuj = async (t, i) => {
-      const b = await t.locator(".kartka").boundingBox();
-      for (let k = 0; k < 3; k++) {
-        await t.mouse.move(b.x + 40, b.y + 60 + k * 60 + i * 10);
-        await t.mouse.down();
-        await t.mouse.move(b.x + b.width - 50, b.y + 100 + k * 50, { steps: 6 });
-        await t.mouse.up();
-      }
+  async impostor() {
+    const p = await pokoj("impostor");
+    await graj(p.tel, "Impostor");
+    const podejrzyj = async (t) => { // hasło widać tylko pod palcem
+      await t.locator(".tajna").waitFor();
+      assert.doesNotMatch(await t.locator(".tajna").textContent(), /IMPOSTOR/);
+      await t.locator(".tajna").evaluate((e) => { e.setPointerCapture = () => {}; });
+      await t.locator(".tajna").dispatchEvent("pointerdown", { pointerId: 1 });
+      const x = await t.locator(".tajna b").textContent();
+      if (x === "JESTEŚ IMPOSTOREM") await zrzut(t, "tel-impostor"); else await zrzut(t, "tel-haslo");
+      await t.locator(".tajna").dispatchEvent("pointerup", { pointerId: 1 });
+      return x;
     };
-    const pisz = (t, tekst) => t.locator("textarea").fill(tekst).then(() => t.getByRole("button", { name: "Gotowe" }).click());
-    await Promise.all(p.tel.map((t, i) => pisz(t, `Haslo ${IMIONA[i]}`)));
-    await Promise.all(p.tel.map((t) => t.locator(".widok.rysuj").waitFor()));
-    assert.match(await p.tel[1].locator("h1").textContent(), /Haslo Kasia/); // Olaf rysuje hasło kolejnej osoby
-    await rysuj(p.tel[0], 0);
-    // Odświeżony telewizor wraca do menu tego samego pokoju, z tym samym składem i szefem.
-    await p.tv.reload();
-    await p.tv.waitForFunction(() => document.querySelectorAll(".gracz:not(.off):not(.pusty)").length === 4);
-    assert.deepEqual(await p.tv.locator(".gracz b").allTextContents(), IMIONA);
-    await graj(p.tel, "Głuchy telefon");
-    await Promise.all(p.tel.map((t) => t.locator("textarea").waitFor()));
-    await Promise.all(p.tel.map((t, i) => pisz(t, `Haslo ${IMIONA[i]}`)));
-    for (const e of [1, 2, 3]) {
-      if (e === 2) {
-        await Promise.all(p.tel.map((t) => t.locator(".widok.zgadnij").waitFor()));
-        await zrzut(p.tel[0], "tel-zgadnij");
-        await Promise.all(p.tel.map((t, i) => pisz(t, `To chyba ${IMIONA[i]}`)));
-      } else {
-        await Promise.all(p.tel.map((t) => t.locator(".widok.rysuj").waitFor()));
-        for (const [i, t] of p.tel.entries()) await rysuj(t, i);
-        if (e === 1) await zrzut(p.tel[0], "tel-rysuj");
-        await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Gotowe" }).click()));
+    let suma = 0;
+    for (let runda = 1; runda <= 5; runda++) {
+      await p.tv.locator(".dzial", { hasText: `Runda ${runda}/5` }).waitFor();
+      let hasla = await Promise.all(p.tel.map(podejrzyj));
+      if (runda === 1) { // ktoś nie zna hasła: wszyscy dostają nowe
+        const stare = hasla.find((x) => x !== "JESTEŚ IMPOSTOREM");
+        await p.tel[1].getByRole("button", { name: "Nie znam" }).click();
+        await spij(500);
+        hasla = await Promise.all(p.tel.map(podejrzyj));
+        assert.ok(!hasla.includes(stare));
       }
-    }
-    // Telefon może chwilę pokazywać poprzednią stronę, a stare „Dalej” gra ignoruje, więc klikamy do skutku.
-    const strona = () => p.tv.evaluate(() => document.querySelector(".wyniki") ? "koniec" : `${document.querySelector(".dzial")?.textContent} ${document.querySelectorAll(".kartki figure").length}`);
-    await p.tv.locator(".album").waitFor();
-    const glosowanie = p.tv.locator(".dzial", { hasText: "Który rysunek najlepszy" });
-    let klikniecia = 0;
-    for (; klikniecia < 40 && (await strona()) !== "koniec"; klikniecia++) {
-      const k = klikniecia;
-      const przed = await strona();
-      for (let proba = 0; proba < 40 && (await strona()) === przed; proba++) {
-        // W głosowaniu klikają wszyscy, którzy mają na co; autorzy obu rysunków tylko czekają.
-        if (await glosowanie.isVisible()) {
-          if (!proba) await zrzut(p.tv, "kalambury-glosy");
-          for (const t of p.tel) await t.getByRole("button", { name: /^1\. / }).click({ timeout: 250 }).catch(() => {});
-        } else await p.tel[k % 4].getByRole("button", { name: "Dalej" }).click({ timeout: 250 }).catch(() => {});
-        await spij(100);
+      const imp = hasla.indexOf("JESTEŚ IMPOSTOREM"), haslo = hasla.find((_, i) => i !== imp);
+      assert.equal(hasla.filter((x) => x === haslo).length, 3);
+      assert.ok(!(await p.tv.locator(".quiz").textContent()).includes(haslo), "telewizor zdradza hasło");
+      await Promise.all(p.tel.map((t) => t.getByRole("button", { name: "Kumam" }).click()));
+      for (let k = 0; k < 8; k++) {
+        await p.tv.locator(".dzial", { hasText: `kółko ${Math.floor(k / 4) + 1}/2` }).waitFor();
+        if (!k && runda === 1) await zrzut(p.tv, "impostor-slowo");
+        const imie = (await p.tv.locator(".kto").textContent()).split(" ").pop();
+        await p.tel[IMIONA.indexOf(imie)].getByRole("button", { name: "Powiedziane" }).click();
+        await spij(250);
       }
-      assert.notEqual(await strona(), przed, `album stanął po ${k} kliknięciach`);
-      if (k === 2) { await spij(300); await zrzut(p.tv, "kalambury"); }
+      for (const t of p.tel.slice(0, 3)) await t.getByRole("button", { name: "Dawaj głosowanie" }).click();
+      await p.tel[0].getByRole("heading", { name: "Kto jest impostorem?" }).waitFor();
+      const zlapia = runda % 2 === 1, kozioł = (imp + 1) % 4;
+      for (const [i, t] of p.tel.entries()) {
+        const na = zlapia ? (i === imp ? kozioł : imp) : i === kozioł ? imp : kozioł;
+        await t.getByRole("button", { name: IMIONA[na] }).click();
+      }
+      if (zlapia) {
+        await p.tel[imp].getByRole("heading", { name: "Wpadłeś!" }).waitFor();
+        if (runda === 3) await p.tel[imp].getByRole("button", { name: haslo, exact: true }).click();
+        else await p.tel[imp].locator(".opcja").filter({ hasNotText: haslo }).first().click();
+      }
+      suma += !zlapia ? 15 : runda === 3 ? 10 + 3 * 5 : 3 * 10;
+      await p.tv.locator(".kto", { hasText: haslo }).waitFor();
+      if (runda === 1) await zrzut(p.tv, "impostor-wynik");
+      await spij(2300);
+      await p.tel[2].getByRole("button", { name: /Następna runda|Koniec gry/ }).click();
     }
     await p.tv.locator(".wyniki").waitFor();
-    // Cztery historie, w każdej dwa głosy po 5 punktów, do tego 5 za udział dla każdego.
-    const suma = (await p.tv.locator(".wyniki span").allTextContents()).reduce((s, x) => s + Number(x.match(/\+(\d+)$/)[1]), 0);
-    assert.equal(suma, 4 * 5 + 4 * 2 * 5);
+    assert.equal((await p.tv.locator(".wyniki span").allTextContents()).reduce((s, x) => s + Number(x.match(/\+(\d+)$/)[1]), 0), suma);
+  },
+
+  async poker() {
+    const p = await pokoj("poker");
+    await graj(p.tel, "Poker");
+    await p.tel[3].locator(".rekap .kg").first().waitFor();
+    assert.equal(await p.tv.locator(".miejsce .kg.tyl").count(), 8); // na telewizorze same rewersy
+    await zrzut(p.tv, "poker");
+    let pokazane = false, podbite = false;
+    for (let ruch = 0; ruch < 60 && !pokazane; ruch++) {
+      const kto = await Promise.any(p.tel.map((t, i) => t.locator(".pasuj").waitFor({ timeout: 9000 }).then(() => i))).catch(() => -1);
+      if (kto < 0) break;
+      const t = p.tel[kto];
+      if (!podbite && await t.locator(".podbij").isVisible()) {
+        podbite = true;
+        await t.getByRole("button", { name: "Pula" }).click();
+        await zrzut(t, "tel-poker");
+        await t.locator(".podbij").click();
+      } else await t.locator(".akcje .duzy").first().click();
+      await t.locator(".pasuj").waitFor({ state: "detached", timeout: 3000 });
+      if (await p.tv.locator(".wygral").first().isVisible()) { pokazane = true; await zrzut(p.tv, "poker-wynik"); await zrzut(p.tel[0], "tel-poker-koniec"); }
+      else await spij(150);
+    }
+    if (!pokazane) { await p.tv.locator(".wygral").first().waitFor({ timeout: 8000 }); await zrzut(p.tv, "poker-wynik"); }
+    assert.ok(podbite);
+    assert.equal(await p.tv.locator(".miejsce .kg.tyl").count(), 0);
+    const kasa = (await p.tv.locator(".kasa").allTextContents()).map((x) => Number(x.match(/\d+/)[0]));
+    assert.equal(kasa.reduce((a, b) => a + b), 4000);
+    await doMenu(p);
   },
 };
 

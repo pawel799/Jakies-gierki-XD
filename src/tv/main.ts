@@ -1,7 +1,7 @@
 // Telewizor: pokój, menu, start gier i wyniki.
 import "../stare.ts";
 import QRCode from "qrcode";
-import type { DoPada, DoTv, Gracz, Widok } from "../protokol.ts";
+import type { DoPada, DoTv, Gracz, Przycisk, Widok } from "../protokol.ts";
 import { KOLORY, sprawdz } from "../protokol.ts";
 import { h, nieGasnij, polacz } from "../wspolne.ts";
 import { odblokujDzwiek } from "../dzwiek.ts";
@@ -10,7 +10,7 @@ import { GRY } from "../gry/lista.ts";
 
 const ekran = document.getElementById("ekran")!;
 const gracze: Gracz[] = [];
-const widoki = new Map<string, { w: Widok; do?: number }>();
+const widoki = new Map<string, { w: Widok; do?: number; guziki?: Map<Przycisk, string> }>();
 let wyslij: (m: unknown) => void = () => {};
 let qr = "";
 let adres = "";
@@ -28,6 +28,14 @@ function poslij(pid: string) {
   const widok = v.do && "sekundy" in v.w ? { ...v.w, sekundy: Math.max(1, Math.round((v.do - Date.now()) / 1000)) } : v.w;
   const m: DoPada = { t: "widok", widok, kolor: g.kolor, szef: pid === szef(), wGrze: !!gra };
   wyslij({ do: pid, m });
+  for (const [b, tekst] of v.guziki ?? []) wyslij({ do: pid, m: { t: "guzik", b, tekst } satisfies DoPada });
+}
+
+function guzik(pid: string, b: Przycisk, tekst: string) {
+  const v = widoki.get(pid);
+  if (!v || v.guziki?.get(b) === tekst) return;
+  (v.guziki ??= new Map()).set(b, tekst);
+  wyslij({ do: pid, m: { t: "guzik", b, tekst } satisfies DoPada });
 }
 
 function ustaw(pid: string, w: Widok) {
@@ -81,6 +89,7 @@ function start(id: string) {
     ekran: pole,
     widok: (pid, w) => { if (gra === biezaca) ustaw(pid, w); },
     wszyscy: (w) => { if (gra === biezaca) for (const p of pids) ustaw(p, w); },
+    guzik: (pid, b, tekst) => { if (gra === biezaca) guzik(pid, b, tekst); },
     koniec: (punkty) => {
       if (gra !== biezaca) return;
       wyniki = { nazwa: opis.nazwa, punkty: new Map(pids.map((p, i) => [p, punkty[i] ?? 0])) };
@@ -99,7 +108,7 @@ function zamknij() {
 /** Zerwany telefon nie wyśle puszczenia, więc bez tego auto jechałoby samo. */
 function puscPrzyciski(pid: string) {
   const i = gra?.sklad.indexOf(pid) ?? -1;
-  if (i >= 0) for (const b of ["lewo", "prawo", "a", "b"] as const) gra!.g.wejscie(i, { t: "btn", b, wcisniety: false });
+  if (i >= 0) for (const b of ["lewo", "prawo", "a", "b", "c"] as const) gra!.g.wejscie(i, { t: "btn", b, wcisniety: false });
 }
 
 function odebrano(m: DoTv) {

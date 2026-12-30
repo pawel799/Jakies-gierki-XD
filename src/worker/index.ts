@@ -12,7 +12,7 @@ interface Env { POKOJ: DurableObjectNamespace<Pokoj>; LIMIT_POKOI: RateLimit; LI
 const LITERY = "BCDFGHJKLMNPRSTWXZ"; // bez samogłosek, żeby nie wychodziły słowa
 const PID = /^[a-z0-9]{6,24}$/;
 const WYGASA_MS = 12 * 60 * 60 * 1000; // cała noc
-const MAX_WIADOMOSC = 300_000; // rysunek się mieści
+const MAX_WIADOMOSC = 16_000; // widok z pytaniem i opcjami to najwyżej parę kB
 const MAX_TELEFONOW = 8; // 4 graczy + zapas na ponowne wejścia
 
 const losowe = (n: number) => crypto.getRandomValues(new Uint8Array(n));

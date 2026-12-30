@@ -1,6 +1,6 @@
 # Olaf, to robisz ty 🍻
 
-Baza działa: menu, pokoje, telefony i cztery grywalne gry. Od tego miejsca przejmujesz całość. Termin to **31.12 wieczorem**, więc rób po kolei; punkty 1–3 i hasła z punktu 6 są konieczne, reszta to bajery.
+Baza działa: menu, pokoje, telefony i pięć grywalnych gier. Od tego miejsca przejmujesz całość. Termin to **31.12 wieczorem**, więc rób po kolei; punkty 1–3 i hasła z punktu 6 są konieczne, reszta to bajery.
 
 **Zanim zaczniesz**
 
@@ -45,27 +45,30 @@ W `src/gry/pytania/talia.ts` jest talia na start, napisana z głowy. Researchu j
 
 ## 4. Rajd
 
-- [x] Dostrój prędkość, zakręty i pobocze w `src/gry/rajd/sim.ts`, żeby dało się jechać po kilku piwach
-- [x] Druga trasa (tablica `TRASY`) i wybór przed startem
+- [x] Dostrój prędkość, zakręty i pobocze w `src/gry/rajd/sim.ts`, żeby dało się jechać po kilku piwach, ale też przegrać
+- [x] Cztery trasy (`src/gry/rajd/trasy.ts`), itemy, spychanie i radiowóz
 - [x] Dźwięk silnika i stłuczki
 
 **Skille:** `tdd`, `visual-lab`, `frame-review`. **Technologie:** Canvas 2D, Web Audio.
 
 ## 5. Sylwester Bros
 
-- [x] Dwa nowe poziomy z klocków w `src/gry/platformowka/poziomy.ts` (test sam sprawdzi, czy da się je przejść)
+- [x] Siedem nowych poziomów z klocków w `src/gry/platformowka/poziomy.ts` (test sam sprawdzi, czy da się je przejść)
 - [x] Jeden nowy wróg albo power-up
 - [x] Dźwięki skoku i monety
 
 **Skille:** `tdd`, `visual-lab`. **Technologie:** Canvas 2D, Web Audio.
 
-## 6. Głuchy telefon
+## 6. Impostor (zamiast głuchego telefonu)
 
-- [x] **Najpierw to:** wymień hasła w `POMYSLY` w `src/gry/kalambury/hasla.ts`. Obecne są wymyślone z głowy i słabe. Poszukaj **aktualnych polskich memów** (TikTok, X, Reddit, Facebook, ostatnie miesiące) i zrób z nich co najmniej 40 haseł
-- [x] Hasło ma się dać narysować w 90 sekund, mieć kilka słów i być znane całej ekipie. Wulgaryzmy mile widziane
-- [x] Głosowanie na najlepszy rysunek: 5 punktów za udział i 5 za każdy głos
+- [x] Zasady z kilku wersji gry: hasło na telefonie, dwa kółka po jednym słowie, kłótnia, tajne głosowanie, ostatnia szansa impostora
+- [x] Ponad 100 haseł z podpowiedziami w `src/gry/impostor/hasla.ts`: memy 2026, klasyka, melanż, seks, bluzgi
+- [ ] Przejrzyjcie hasła i wywalcie te, których ekipa nie zna
 
-**Skille:** `deep-research` i `agent-browser` do memów, `grilling` do ustalenia zasad głosowania, potem `tdd`. **Technologie:** Canvas 2D, Pointer Events.
+## 7. Poker
+
+- [x] Texas Hold'em na żetony: krupier na telewizorze, karty i stawki na telefonie, ściąga „co bije co”
+- [x] Kto zbankrutuje, dostaje chwilówkę, więc nikt nie siedzi bezczynnie
 
 ## Skille
 
