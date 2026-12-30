@@ -7,6 +7,7 @@ import { h, nieGasnij, polacz, przycisk } from "../wspolne.ts";
 import { odblokujDzwiek } from "../dzwiek.ts";
 import type { Gra } from "../gry/gra.ts";
 import { GRY } from "../gry/lista.ts";
+import { nastawZegar, tykaj } from "./sylwester.ts";
 
 const ekran = document.getElementById("ekran")!;
 const gracze: Gracz[] = [];
@@ -81,7 +82,7 @@ function menu() {
   }));
   const s = gracze.find((g) => g.pid === szef());
   ekran.replaceChildren(h("div", "menu",
-    h("header", "", h("div", "", h("h1", "", "Jakieś gierki XD"), h("p", "", s ? `${s.awatar} ${s.imie} wybiera grę na telefonie` : "Zeskanuj kod i wchodź"), nowyPokoj()),
+    h("header", "", h("div", "", tykaj(h("h1", "odliczanie")), h("p", "", s ? `${s.awatar} ${s.imie} wybiera grę na telefonie` : "Zeskanuj kod i wchodź"), nowyPokoj()),
       h("div", "wejscie", h("div", "", h("small", "", lokalnie ? "Telefon nie otworzy localhost. Wejdź tu przez adres IP." : adres), h("strong", "kod", kod)), obraz)),
     tabela || null,
     h("section", "kafelki", ...kafelki),
@@ -179,10 +180,11 @@ function blad(tekst: string) {
 
 async function wejdz() {
   let p = JSON.parse(sessionStorage.getItem("pokoj") ?? "null") as { kod: string; klucz: string } | null;
-  if (p && (await fetch(`/api/pokoj/${p.kod}`).then((r) => r.json()))?.otwarty === false) p = null;
+  if (p && (await fetch(`/api/pokoj/${p.kod}`).then((r) => { nastawZegar(r); return r.json(); }))?.otwarty === false) p = null;
   if (p) gracze.push(...(JSON.parse(sessionStorage.getItem("gracze") ?? "[]") as Gracz[]).map((g) => ({ ...g, online: false })));
   else {
     const r = await fetch("/api/nowy", { method: "POST" });
+    nastawZegar(r);
     if (!r.ok) throw new Error((await r.json().catch(() => null))?.blad ?? "Nie udało się otworzyć pokoju.");
     p = (await r.json()) as { kod: string; klucz: string };
     sessionStorage.setItem("pokoj", JSON.stringify(p));

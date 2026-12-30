@@ -13,7 +13,7 @@ button { cursor: pointer; border: 0; border-radius: 14px; touch-action: manipula
 .tv main { height: 100%; }
 .menu { height: 100%; padding: 4vh 4vw; display: grid; grid-template-rows: auto auto 1fr auto; gap: 2.5vh; }
 .menu header { display: flex; justify-content: space-between; align-items: center; }
-.menu h1 { font: 900 8vh/1 ui-monospace, Consolas, monospace; color: var(--akcent); text-shadow: .6vh .6vh 0 #d7263d; }
+.menu h1 { font: 900 8vh/1 ui-monospace, Consolas, monospace; color: var(--akcent); text-shadow: .6vh .6vh 0 #d7263d; white-space: nowrap; }
 .menu header p { font-size: 3.2vh; margin-top: 2vh; color: var(--cichy); }
 .nowy { margin-top: 1.6vh; padding: 1vh 1.4vw; font-size: 2.2vh; font-weight: 700; color: var(--cichy); background: var(--karta); border: .3vh solid var(--linia); border-radius: 1.2vh; }
 .wejscie { display: flex; gap: 2vw; align-items: center; text-align: right; }
