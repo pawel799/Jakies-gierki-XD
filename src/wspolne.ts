@@ -1,5 +1,3 @@
-import type { Rysunek } from "./protokol.ts";
-
 /** Mały helper do DOM. Tekst zawsze idzie jako tekst, więc imię gracza nie wstrzyknie HTML-a. */
 export function h(znacznik: string, klasa = "", ...dzieci: (Node | string | null)[]): HTMLElement {
   const e = document.createElement(znacznik);
@@ -12,6 +10,12 @@ export function przycisk(tekst: string, klasa: string, klik: () => void): HTMLBu
   const b = h("button", klasa, tekst) as HTMLButtonElement;
   b.onclick = klik;
   return b;
+}
+
+/** Karta z napisu typu „10♥”. */
+export function kartaDoGry(k: string, klasa = ""): HTMLElement {
+  const kolor = k.slice(-1);
+  return h("div", `kg ${kolor === "♥" || kolor === "♦" ? "czerwona" : ""} ${klasa}`, h("b", "", k.slice(0, -1)), h("i", "", `${kolor}\uFE0E`));
 }
 
 const NA_ODPOWIEDZ_MS = 4000;
@@ -72,21 +76,6 @@ export function nieGasnij() {
   document.addEventListener("visibilitychange", popros);
   document.addEventListener("pointerdown", popros, { once: true });
   popros();
-}
-
-export function namaluj(g: CanvasRenderingContext2D, bok: number, r: Rysunek) {
-  g.fillStyle = "#fff";
-  g.fillRect(0, 0, bok, bok);
-  g.lineCap = g.lineJoin = "round";
-  const s = bok / 1000;
-  for (const { k, g: grubosc, p } of r) {
-    g.strokeStyle = k;
-    g.lineWidth = grubosc * s;
-    g.beginPath();
-    g.moveTo(p[0] * s, p[1] * s);
-    for (let i = 0; i < p.length; i += 2) g.lineTo(p[i] * s, p[i + 1] * s + 0.01);
-    g.stroke();
-  }
 }
 
 export function tasuj<T>(t: readonly T[]): T[] {
