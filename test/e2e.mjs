@@ -185,6 +185,11 @@ const TESTY = {
 
   async nowy() {
     const { tv, tel, kod } = await pokoj("nowy");
+    const zegar = tv.locator(".odliczanie");
+    const przed = await zegar.textContent();
+    assert.match(przed, /^(Do \d{4}: |Szczęśliwego)/);
+    if (przed.startsWith("Do")) { await spij(1500); assert.notEqual(await zegar.textContent(), przed, "odliczanie stoi"); }
+    await zrzut(tv, "odliczanie");
     await tv.getByRole("button", { name: "Nowy pokój" }).click();
     assert.equal(await tv.locator(".kod").textContent(), kod); // pierwsze kliknięcie tylko pyta
     await tv.getByRole("button", { name: "Na pewno?" }).click();
